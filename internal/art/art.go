@@ -1,0 +1,224 @@
+package art
+
+import (
+	"image"
+	"image/color"
+	"math/rand/v2"
+	"path"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+const TileSize = 16
+
+// Kind é o tipo de lugar, cada um tem chão e parede com cara própria.
+type Kind int
+
+const (
+	KindRoom     Kind = iota // sala de arquivo no mapa da era
+	KindCorridor             // corredor
+	KindDir                  // praça de pasta
+	KindFile                 // dentro de um arquivo
+	KindReflog
+	numKinds
+)
+
+const variants = 4
+
+type Set struct {
+	Player, Mirror, Warning, Glitch, Hash, Hotfix, Origin *ebiten.Image
+	StairsDown, StairsUp                                  *ebiten.Image
+	Portal                                                [2]*ebiten.Image
+	Heart, Foco, FocoEmpty                                *ebiten.Image
+	Corrupt                                               *ebiten.Image
+
+	floors [numKinds][variants]*ebiten.Image
+	walls  [numKinds][variants]*ebiten.Image
+	bugs   map[string]*ebiten.Image
+}
+
+func draw(rows []string, swap map[rune]color.RGBA) *image.RGBA {
+	h := len(rows)
+	w := len([]rune(rows[0]))
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y, row := range rows {
+		for x, c := range []rune(row) {
+			if c == '.' {
+				continue
+			}
+			col, ok := swap[c]
+			if !ok {
+				col = Palette[c]
+			}
+			img.SetRGBA(x, y, col)
+		}
+	}
+	return img
+}
+
+func sprite(rows []string, swap map[rune]color.RGBA) *ebiten.Image {
+	return ebiten.NewImageFromImage(draw(rows, swap))
+}
+
+func Load() *Set {
+	red := map[rune]color.RGBA{'t': Palette['r'], 'T': Palette['R'], 'b': Palette['R'], 'B': Palette['0'], 'y': Palette['6']}
+	s := &Set{
+		Player:     sprite(player, nil),
+		Mirror:     sprite(player, red),
+		Warning:    sprite(warning, nil),
+		Glitch:     sprite(glitch, nil),
+		Hash:       sprite(hashCoin, nil),
+		Hotfix:     sprite(hotfix, nil),
+		Origin:     sprite(origin, nil),
+		StairsDown: sprite(stairsDown, nil),
+		StairsUp:   sprite(stairsUp, nil),
+		Portal:     [2]*ebiten.Image{sprite(portalA, nil), sprite(portalB, nil)},
+		Heart:      sprite(iconHeart, nil),
+		Foco:       sprite(iconFoco, nil),
+		FocoEmpty:  sprite(iconFocoEmpty, nil),
+		Corrupt:    ebiten.NewImageFromImage(corrupt()),
+		bugs:       map[string]*ebiten.Image{},
+	}
+	for k := range numKinds {
+		for v := range variants {
+			s.floors[k][v] = ebiten.NewImageFromImage(floor(k, v))
+			s.walls[k][v] = ebiten.NewImageFromImage(wall(k, v))
+		}
+	}
+	return s
+}
+
+// Bug é o besouro pintado com a cor da linguagem do arquivo.
+func (s *Set) Bug(file string, big bool) *ebiten.Image {
+	ext := strings.ToLower(path.Ext(file))
+	key := ext
+	if big {
+		key += "!"
+	}
+	if img, ok := s.bugs[key]; ok {
+		return img
+	}
+	main, shade := LangColor(ext)
+	rows := bug
+	if big {
+		rows = bugBig
+	}
+	img := sprite(rows, map[rune]color.RGBA{'x': main, 'X': shade})
+	s.bugs[key] = img
+	return img
+}
+
+func (s *Set) Floor(k Kind, seed uint32) *ebiten.Image { return s.floors[k][seed%variants] }
+func (s *Set) Wall(k Kind, seed uint32) *ebiten.Image  { return s.walls[k][seed%variants] }
+
+type tileColors struct {
+	base, grid, dot color.RGBA
+}
+
+var floorColors = [numKinds]tileColors{
+	KindRoom:     {rgb(0x22253a), rgb(0x1a1c2c), rgb(0x30344a)},
+	KindCorridor: {rgb(0x17192a), rgb(0x131522), rgb(0x262a40)},
+	KindDir:      {rgb(0x281f3c), rgb(0x1e1730), rgb(0x46345f)},
+	KindFile:     {rgb(0x1b2438), rgb(0x141b2b), rgb(0x2c3d5e)},
+	KindReflog:   {rgb(0x1d1626), rgb(0x18121f), rgb(0x4a3563)},
+}
+
+// chão: grade de circuito com uns pontinhos
+func floor(k Kind, v int) *image.RGBA {
+	c := floorColors[k]
+	rng := rand.New(rand.NewPCG(uint64(k)*31+uint64(v), 7))
+	img := image.NewRGBA(image.Rect(0, 0, TileSize, TileSize))
+	for y := range TileSize {
+		for x := range TileSize {
+			col := c.base
+			if (x == 0 || y == 0) && k != KindReflog {
+				col = c.grid
+			}
+			img.SetRGBA(x, y, col)
+		}
+	}
+	if k == KindCorridor {
+		for x := 2; x < TileSize; x += 4 {
+			img.SetRGBA(x, TileSize/2, c.dot)
+			img.SetRGBA(x+1, TileSize/2, c.dot)
+		}
+	}
+	for range 2 + v {
+		img.SetRGBA(1+rng.IntN(TileSize-2), 1+rng.IntN(TileSize-2), c.dot)
+	}
+	return img
+}
+
+// cores dos "códigos" escritos nas paredes
+var codeInk = [numKinds][]color.RGBA{
+	KindRoom:     {rgb(0x3b568a), rgb(0x5d3f78), rgb(0x4a4f68), rgb(0x4a4f68), rgb(0x23826f)},
+	KindCorridor: {rgb(0x30344a), rgb(0x3b4060)},
+	KindDir:      {rgb(0x5d3f78), rgb(0x7a55a0), rgb(0x4a4f68)},
+	KindFile:     {rgb(0x7f9cd8), rgb(0xc58fdb), rgb(0x8a90a8), rgb(0x4de1c1), rgb(0xf2a65a), rgb(0x8a90a8)},
+	KindReflog:   {rgb(0x5d3f78), rgb(0x3a2a4f)},
+}
+
+// parede: um bloco escuro com "linhas de código" (tracinhos com indentação)
+func wall(k Kind, v int) *image.RGBA {
+	rng := rand.New(rand.NewPCG(uint64(k)*97+uint64(v), 13))
+	img := image.NewRGBA(image.Rect(0, 0, TileSize, TileSize))
+	base, top, bottom := rgb(0x10111a), rgb(0x2a2d40), rgb(0x07080c)
+	if k == KindReflog {
+		base, top = rgb(0x1a1224), rgb(0x3a2a4f)
+	}
+	for y := range TileSize {
+		for x := range TileSize {
+			col := base
+			switch y {
+			case 0:
+				col = top
+			case TileSize - 1:
+				col = bottom
+			}
+			img.SetRGBA(x, y, col)
+		}
+	}
+
+	ink := codeInk[k]
+	if k == KindReflog {
+		// no reflog a parede é granulada, sem código
+		for range 14 {
+			img.SetRGBA(rng.IntN(TileSize), 1+rng.IntN(TileSize-2), ink[rng.IntN(len(ink))])
+		}
+		return img
+	}
+	for y := 3; y < TileSize-2; y += 3 {
+		x := 1 + rng.IntN(4) // indentação
+		for x < TileSize-1 {
+			n := 1 + rng.IntN(4)
+			col := ink[rng.IntN(len(ink))]
+			for i := 0; i < n && x < TileSize-1; i++ {
+				img.SetRGBA(x, y, col)
+				x++
+			}
+			x += 1 + rng.IntN(2)
+			if rng.IntN(4) == 0 {
+				break
+			}
+		}
+	}
+	return img
+}
+
+// pixels de glitch por cima do chão corrompido
+func corrupt() *image.RGBA {
+	rng := rand.New(rand.NewPCG(99, 3))
+	img := image.NewRGBA(image.Rect(0, 0, TileSize, TileSize))
+	for range 18 {
+		x, y := rng.IntN(TileSize-3), rng.IntN(TileSize)
+		col := Palette['m']
+		if rng.IntN(3) == 0 {
+			col = Palette['t']
+		}
+		for i := range 1 + rng.IntN(3) {
+			img.SetRGBA(x+i, y, col)
+		}
+	}
+	return img
+}

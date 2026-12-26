@@ -1,0 +1,34 @@
+package art
+
+import "testing"
+
+func TestSpritesBemFormados(t *testing.T) {
+	all := map[string][]string{
+		"player": player, "bug": bug, "bugBig": bugBig, "warning": warning, "glitch": glitch,
+		"hashCoin": hashCoin, "hotfix": hotfix, "origin": origin, "stairsDown": stairsDown,
+		"stairsUp": stairsUp, "portalA": portalA, "portalB": portalB,
+	}
+	for name, s := range all {
+		checkSprite(t, name, s, 16)
+	}
+	for name, s := range map[string][]string{"heart": iconHeart, "foco": iconFoco, "focoVazio": iconFocoEmpty} {
+		checkSprite(t, name, s, 8)
+	}
+}
+
+func checkSprite(t *testing.T, name string, s []string, size int) {
+	t.Helper()
+	if len(s) != size {
+		t.Errorf("%s tem %d linhas, devia ter %d", name, len(s), size)
+	}
+	for y, row := range s {
+		if len([]rune(row)) != size {
+			t.Errorf("%s linha %d tem %d pixels: %q", name, y, len([]rune(row)), row)
+		}
+		for _, c := range row {
+			if _, ok := Palette[c]; !ok && c != '.' {
+				t.Errorf("%s linha %d usa a cor %q que nao ta na paleta", name, y, c)
+			}
+		}
+	}
+}
