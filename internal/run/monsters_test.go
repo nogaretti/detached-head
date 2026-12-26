@@ -64,16 +64,20 @@ func TestBugMaisForteNoFuturo(t *testing.T) {
 	}
 }
 
-func TestAtacarEsbarrando(t *testing.T) {
+func TestEsbarrarComecaBatalha(t *testing.T) {
 	r := New(threeEras(), nil)
 	m := setup(r, 2)
-	hp := m.HP
 	r.Move(world.Right)
-	if m.HP >= hp {
-		t.Error("esbarrar no monstro devia causar dano")
+	if r.Battle() == nil || r.Battle().Enemy != m {
+		t.Fatal("esbarrar no monstro devia abrir a batalha")
 	}
 	if r.World.Player == m.Pos {
 		t.Error("o jogador nao pode entrar no lugar do monstro")
+	}
+	turn := r.World.Turn
+	r.Move(world.Left)
+	if r.World.Turn != turn {
+		t.Error("durante a batalha o mapa fica parado")
 	}
 }
 
@@ -131,7 +135,11 @@ func TestMorrer(t *testing.T) {
 	r := New(threeEras(), nil)
 	m := setup(r, 2)
 	m.HP, m.MaxHP, m.Atk = 999, 999, 50
-	r.Wait()
+	r.Wait() // ele ta do lado, entao a batalha começa
+	if r.Battle() == nil {
+		t.Fatal("monstro encostado devia comecar a batalha")
+	}
+	r.Act(ActDebug)
 	if !r.Dead || r.HP != 0 {
 		t.Fatalf("devia ter morrido, hp=%d", r.HP)
 	}

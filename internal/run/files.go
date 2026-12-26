@@ -37,7 +37,7 @@ func (r *Run) File() string {
 
 // Interact usa o que tá embaixo do jogador: escada > entra no arquivo, escada < sai.
 func (r *Run) Interact() bool {
-	if r.Over() {
+	if r.busy() {
 		return false
 	}
 	switch r.World.Map.At(r.World.Player) {

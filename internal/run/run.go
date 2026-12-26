@@ -24,6 +24,7 @@ type Run struct {
 	Era     int
 	World   *world.World
 	HP      int
+	Foco    int
 	Dead    bool
 	Won     bool
 	Paradox int
@@ -42,6 +43,8 @@ type Run struct {
 	inside    *interior // != nil quando o jogador tá dentro de um arquivo
 	door      world.Pos // a escada por onde ele entrou
 	interiors map[string]*interior
+
+	battle *Battle
 
 	changed  map[int][]string        // era -> arquivos que mudaram desde a anterior
 	keyFile  map[int]string          // era -> arquivo onde tá o hash da era anterior
@@ -65,6 +68,7 @@ func New(levels []dungeon.Level, src Source) *Run {
 		Era:      era,
 		World:    &world.World{Map: l.Map, Player: l.Start},
 		HP:       MaxHP,
+		Foco:     startFoco,
 		monsters: map[int][]*Monster{},
 		killedAt: map[string]int{},
 		glitches: map[int]int{},
@@ -103,14 +107,16 @@ func (r *Run) say(format string, args ...any) {
 // Move anda ou, se tiver um monstro no caminho, ataca ele.
 func (r *Run) Over() bool { return r.Dead || r.Won }
 
+// busy é quando o mapa tá parado (acabou o jogo ou tá numa batalha)
+func (r *Run) busy() bool { return r.Over() || r.battle != nil }
+
 func (r *Run) Move(d world.Pos) {
-	if r.Over() {
+	if r.busy() {
 		return
 	}
 	if m := r.monsterAt(r.World.Player.Add(d)); m != nil {
-		r.attack(m)
 		r.World.Turn++
-		r.afterTurn()
+		r.startBattle(m)
 		return
 	}
 	if !r.World.Move(d) {
@@ -129,7 +135,7 @@ func (r *Run) Move(d world.Pos) {
 
 // Wait passa o turno sem fazer nada.
 func (r *Run) Wait() {
-	if r.Over() {
+	if r.busy() {
 		return
 	}
 	r.World.Turn++
@@ -140,7 +146,7 @@ func (r *Run) Wait() {
 func (r *Run) Travel(dir int) bool {
 	target := r.Era + dir
 	switch {
-	case r.Over():
+	case r.busy():
 		return false
 	case r.reflog != nil:
 		r.say("o tempo nao corre no reflog. ache o portal.")
@@ -267,14 +273,15 @@ func (r *Run) afterTurn() {
 	if r.reflog == nil {
 		r.enemyTurn()
 	}
-	if !r.Dead {
-		r.tick()
-	}
+	r.tick()
 }
 
-// regenera vida com o passar dos turnos
+// regenera vida e foco com o passar dos turnos
 func (r *Run) tick() {
 	if r.World.Turn%regenEvery == 0 && r.HP < MaxHP {
 		r.HP++
+	}
+	if r.World.Turn%focoEvery == 0 && r.Foco < MaxFoco {
+		r.Foco++
 	}
 }

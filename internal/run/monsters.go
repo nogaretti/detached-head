@@ -143,16 +143,6 @@ func (r *Run) roll(atk int) int {
 	return max(1, atk+r.rng.IntN(3)-1)
 }
 
-func (r *Run) attack(m *Monster) {
-	dmg := r.roll(playerAtk)
-	m.HP -= dmg
-	if m.HP > 0 {
-		r.say("voce acertou %s (-%d)", m.Name, dmg)
-		return
-	}
-	r.kill(m)
-}
-
 func remove(list []*Monster, m *Monster) []*Monster {
 	for i, x := range list {
 		if x == m {
@@ -207,7 +197,7 @@ func (r *Run) kill(m *Monster) {
 	r.say("PARADOXO: %s nunca teve esse bug. o futuro mudou.", m.Name)
 }
 
-// cada monstro acordado anda na direção do jogador ou ataca se tiver do lado
+// cada monstro acordado anda na direção do jogador; se encostar, começa a batalha
 func (r *Run) enemyTurn() {
 	p := r.World.Player
 	for _, m := range r.Monsters() {
@@ -217,15 +207,8 @@ func (r *Run) enemyTurn() {
 		case dist > wakeRadius:
 			continue
 		case dist == 1:
-			dmg := r.roll(m.Atk)
-			r.HP -= dmg
-			r.say("%s te acertou (-%d)", m.Name, dmg)
-			if r.HP <= 0 {
-				r.HP = 0
-				r.Dead = true
-				r.say("Segmentation fault (core dumped). aperte r pra tentar de novo.")
-				return
-			}
+			r.startBattle(m)
+			return
 		default:
 			r.step(m, sign(dx), sign(dy))
 		}
