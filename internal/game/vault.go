@@ -1,6 +1,9 @@
 package game
 
 import (
+	"image/color"
+	"math"
+
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/nogaretti/detached-head/internal/art"
@@ -56,6 +59,19 @@ func (g *Game) drawVault(dst *ebiten.Image, ox, oy float64) {
 		}
 		g.drawSprite(dst, img, x, y, g.zoom, nil)
 	}
+	// em cima de um teste: mostra quais vão inverter
+	pulse := float32(0.55 + 0.35*math.Sin(float64(g.tick)/8))
+	for _, p := range v.Preview(g.run.World.Player) {
+		x, y := at(p)
+		g.outline(dst, x, y, t, colHUDAccent, pulse)
+	}
+	if v.NeedsHelp() {
+		if q, ok := v.Hint(g.run.World.Player); ok {
+			x, y := at(q)
+			g.outline(dst, x, y, t, hex(0xc58fdb), 1)
+			g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], x+t/4, y-t*0.6+math.Sin(float64(g.tick)/10)*g.zoom, g.zoom/2, nil)
+		}
+	}
 	for i := range v.Boxes {
 		mv := &g.boxes[i]
 		fx, fy := mv.pos()
@@ -65,4 +81,13 @@ func (g *Game) drawVault(dst *ebiten.Image, ox, oy float64) {
 		}
 		g.drawSprite(dst, img, ox+fx*t, oy+fy*t, g.zoom, nil)
 	}
+}
+
+// moldura de um tile, com a grossura de um pixel de arte
+func (g *Game) outline(dst *ebiten.Image, x, y, t float64, c color.RGBA, a float32) {
+	z := g.zoom
+	g.box(dst, x, y, t, z, c, a)
+	g.box(dst, x, y+t-z, t, z, c, a)
+	g.box(dst, x, y+z, z, t-2*z, c, a)
+	g.box(dst, x+t-z, y+z, z, t-2*z, c, a)
 }

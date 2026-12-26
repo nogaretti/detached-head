@@ -163,9 +163,14 @@ func (r *Run) vaultObjective() Objective {
 			"backspace desfaz · r recomeça",
 		}}
 	}
-	return Objective{Goal: "cofre: testes quebrados", Steps: []string{
+	steps := []string{
 		"enter em cima de um teste conserta ele...",
 		"...mas inverte os vizinhos em cruz. deixe todos verdes",
 		"backspace desfaz · r recomeça",
-	}}
+	}
+	if q, ok := v.Hint(r.World.Player); ok && v.NeedsHelp() {
+		return Objective{Goal: "cofre: testes quebrados", Steps: append(steps[:2], "o ORIG marcou um teste pra você"),
+			Target: q, HasTarget: true, Symbol: '?'}
+	}
+	return Objective{Goal: "cofre: testes quebrados", Steps: steps}
 }

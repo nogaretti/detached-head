@@ -66,6 +66,11 @@ var hints = []struct {
 		"invertem junto (teste frágil é assim). deixe todos verdes pra abrir o portão.",
 	}}, func(g *Game) bool { v := g.run.Vault(); return v != nil && v.Kind == puzzle.Tests && !v.Solved }},
 
+	{hint{"ajuda-testes", []string{
+		"tá difícil? relaxa, esse é chato mesmo. eu marquei um teste que faz parte da solução.",
+		"e quando você pisa num teste, o contorno branco mostra quem vai inverter.",
+	}}, func(g *Game) bool { v := g.run.Vault(); return v != nil && v.NeedsHelp() }},
+
 	{hint{"preso", []string{
 		"esse bloco travou num canto e não sai mais. backspace desfaz o empurrão.",
 	}}, func(g *Game) bool { v := g.run.Vault(); return v != nil && v.Stuck() }},
