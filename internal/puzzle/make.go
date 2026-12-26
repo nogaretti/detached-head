@@ -80,15 +80,14 @@ func NewConflict(seed uint64, depth int) *Puzzle {
 }
 
 // NewTests monta uma sala com uma grade de testes; alguns começam quebrados.
-// O estado inicial sai de apertar testes a partir do tudo verde, então sempre tem solução.
+// O estado inicial sai de apertar testes a partir do tudo verde, então sempre tem solução,
+// e a solução mais curta tem exatamente 2 ou 3 apertos (o primeiro nunca é difícil).
 func NewTests(seed uint64, depth int) *Puzzle {
 	rng := rand.New(rand.NewPCG(seed, seed^0x7e57))
 	cols, rows := 3, 3
+	target := 2
 	if depth >= 2 {
-		cols = 4
-	}
-	if depth >= 4 {
-		rows = 4
+		cols, target = 4, 3
 	}
 	w, h := cols+6, rows+7
 	var b strings.Builder
@@ -121,13 +120,16 @@ func NewTests(seed uint64, depth int) *Puzzle {
 	for y := range rows {
 		for x := range cols {
 			p.Plates = append(p.Plates, world.Pos{X: ox + x, Y: oy + y})
-			p.Lit = append(p.Lit, true)
 		}
 	}
-	presses := 2 + min(depth, 4)
-	for !slices.Contains(p.Lit, false) {
-		for range presses {
-			p.toggle(p.Plates[rng.IntN(len(p.Plates))])
+	for {
+		p.Lit = slices.Repeat([]bool{true}, len(p.Plates))
+		for _, i := range rng.Perm(len(p.Plates))[:target] {
+			p.toggle(p.Plates[i])
+		}
+		if sol, ok := p.SolveTests(); ok && len(sol) == target {
+			p.par = target
+			break
 		}
 	}
 	p.initial = p.snapshot(p.Start)

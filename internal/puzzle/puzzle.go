@@ -36,7 +36,9 @@ type Puzzle struct {
 
 	Solved bool
 	Pushes int
+	Resets int
 
+	par     int // menor número de apertos (nos testes)
 	initial state
 	undo    []state
 }
@@ -127,6 +129,7 @@ func (p *Puzzle) Reset() world.Pos {
 	}
 	p.undo = nil
 	p.Pushes = 0
+	p.Resets++
 	return p.restore(p.initial)
 }
 
@@ -167,4 +170,38 @@ func (p *Puzzle) Stuck() bool {
 		}
 	}
 	return false
+}
+
+// Preview são os testes que invertem se apertar em at (o próprio e os vizinhos em cruz).
+func (p *Puzzle) Preview(at world.Pos) []world.Pos {
+	if p.Kind != Tests || p.Solved || p.PlateAt(at) < 0 {
+		return nil
+	}
+	var out []world.Pos
+	for _, d := range append([]world.Pos{{}}, dirs4...) {
+		if p.PlateAt(at.Add(d)) >= 0 {
+			out = append(out, at.Add(d))
+		}
+	}
+	return out
+}
+
+// NeedsHelp diz se o jogador tá se enrolando nos testes (apertou bem mais que o necessário ou já recomeçou).
+func (p *Puzzle) NeedsHelp() bool {
+	return p.Kind == Tests && !p.Solved && (p.Pushes >= p.par+3 || p.Resets > 0)
+}
+
+// Hint é um teste que faz parte da solução a partir de agora, o mais perto do jogador.
+func (p *Puzzle) Hint(player world.Pos) (world.Pos, bool) {
+	sol, ok := p.SolveTests()
+	if !ok || len(sol) == 0 {
+		return world.Pos{}, false
+	}
+	best := sol[0]
+	for _, q := range sol[1:] {
+		if iabs(q.X-player.X)+iabs(q.Y-player.Y) < iabs(best.X-player.X)+iabs(best.Y-player.Y) {
+			best = q
+		}
+	}
+	return best, true
 }

@@ -61,6 +61,9 @@ func TestTestesTemSolucao(t *testing.T) {
 			if !ok || p.Solved {
 				t.Fatalf("depth %d seed %d: sem solução ou já resolvido", depth, seed)
 			}
+			if len(presses) > 3 || len(p.Plates) > 12 {
+				t.Errorf("depth %d: %d apertos numa grade de %d, difícil demais", depth, len(presses), len(p.Plates))
+			}
 			pl := p.Start
 			for _, q := range presses {
 				path := p.Path(pl, q)
@@ -117,5 +120,32 @@ func TestCantoTrava(t *testing.T) {
 	})
 	if !p.Stuck() {
 		t.Error("bloco no canto devia travar")
+	}
+}
+
+func TestDicaDosTestes(t *testing.T) {
+	p := NewTests(7, 0)
+	pl := p.Start
+	if p.NeedsHelp() {
+		t.Fatal("ainda não precisa de ajuda")
+	}
+	if len(p.Preview(p.Plates[4])) != 5 {
+		t.Error("o teste do meio inverte ele e mais 4")
+	}
+	p.Reset()
+	if !p.NeedsHelp() {
+		t.Error("depois de recomeçar o ORIG ajuda")
+	}
+	// seguindo só as dicas resolve
+	for range 10 {
+		q, ok := p.Hint(pl)
+		if !ok {
+			break
+		}
+		pl = q
+		p.Press(q)
+	}
+	if !p.Solved {
+		t.Error("as dicas deviam resolver")
 	}
 }
