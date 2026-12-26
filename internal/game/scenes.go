@@ -27,7 +27,7 @@ var logo = []string{
 
 func titleMenu() menu {
 	return menu{items: []menuItem{
-		{"novo jogo", "comecar no HEAD"},
+		{"novo jogo", "começar no HEAD"},
 		{"como jogar", "objetivo e controles"},
 		{"sair", ""},
 	}}
@@ -37,8 +37,8 @@ func pauseMenu() menu {
 	return menu{items: []menuItem{
 		{"continuar", ""},
 		{"como jogar", ""},
-		{"recomecar", "nova partida no mesmo repo"},
-		{"voltar ao titulo", ""},
+		{"recomeçar", "nova partida no mesmo repo"},
+		{"voltar ao título", ""},
 		{"sair", ""},
 	}}
 }
@@ -74,14 +74,14 @@ func (g *Game) drawTitle(dst *ebiten.Image) {
 	}
 
 	y += g.cellH
-	g.centered(dst, y, "um roguelike dentro do historico do git", colHUDAccent)
+	g.centered(dst, y, "um roguelike dentro do histórico do git", colHUDAccent)
 	y += g.cellH * 2
 
 	first, last := g.levels[0].Era, g.levels[len(g.levels)-1].Era
 	g.centered(dst, y, fmt.Sprintf("repo: %s", g.repoName), colLabel)
 	y += g.cellH
 	if first.Hash != "" {
-		info := fmt.Sprintf("%d eras · de %s ate %s", len(g.levels),
+		info := fmt.Sprintf("%d eras · de %s até %s", len(g.levels),
 			first.When.Format("02/01/2006"), last.When.Format("02/01/2006"))
 		g.centered(dst, y, info, colHUD)
 	}
@@ -93,39 +93,39 @@ func (g *Game) drawTitle(dst *ebiten.Image) {
 
 var helpText = []textLine{
 	{"OBJETIVO", colOrigin},
-	{"voce comeca no HEAD, o presente do repositorio.", colHUDAccent},
-	{"desca pelo historico, era por era, ate o primeiro commit.", colHUDAccent},
-	{"la, a origem ◊ ta escondida dentro do maior arquivo.", colHUDAccent},
+	{"você começa no HEAD, o presente do repositório.", colHUDAccent},
+	{"desça pelo histórico, era por era, até o primeiro commit.", colHUDAccent},
+	{"lá, a origem ◊ está escondida dentro do maior arquivo.", colHUDAccent},
 	{"", nil},
 	{"O MAPA", colOrigin},
-	{"pastas sao pracas (roxo), arquivos sao salas (azul).", colHUD},
+	{"pastas são praças (roxo), arquivos são salas (azul).", colHUD},
 	{"quanto mais linhas o arquivo tem, maior a sala.", colHUD},
-	{"o > no meio da sala e a porta: enter entra no arquivo.", colHUD},
-	{"dentro, cada camara e uma funcao. o bug mora na maior.", colHUD},
-	{"letras vermelhas sao bugs: g e um bug de .go, M um .md enorme.", colHUD},
+	{"o > no meio da sala é a porta: enter entra no arquivo.", colHUD},
+	{"dentro, cada câmara é uma função. o bug mora na maior.", colHUD},
+	{"letras vermelhas são bugs: g é um bug de .go, M um .md enorme.", colHUD},
 	{"", nil},
 	{"VIAGEM NO TEMPO", colOrigin},
-	{"pra voltar uma era (,) voce precisa do hash do commit anterior ¤.", colHUD},
-	{"ele ta dentro de um dos arquivos que mudaram: as placas amarelas.", colHUD},
-	{"da pra viajar de dentro de um arquivo: voce aparece na versao antiga dele.", colHUD},
-	{"avancar pro futuro (.) e sempre livre.", colHUD},
-	{"voce chega na mesma posicao. se ali nao existia nada naquela epoca,", colHUD},
-	{"voce cai no REFLOG: ache o portal Ω pra sair.", colHUD},
+	{"pra voltar uma era (,) você precisa do hash do commit anterior ¤.", colHUD},
+	{"ele tá dentro de um dos arquivos que mudaram: as placas amarelas.", colHUD},
+	{"dá pra viajar de dentro de um arquivo: você aparece na versão antiga dele.", colHUD},
+	{"avançar pro futuro (.) é sempre livre.", colHUD},
+	{"você chega na mesma posição. se ali não existia nada naquela época,", colHUD},
+	{"você cai no REFLOG: ache o portal Ω pra sair.", colHUD},
 	{"", nil},
 	{"PARADOXOS", colOrigin},
 	{"matar um bug no passado apaga ele do futuro, mas cria um paradoxo.", colHUD},
 	{"paradoxos viram glitches Ж nas eras seguintes. escolha bem.", colHUD},
 	{"", nil},
 	{"BATALHA", colOrigin},
-	{"esbarrar num bug abre a batalha. a intencao dele aparece antes da sua vez.", colHUD},
+	{"esbarrar num bug abre a batalha. a intenção dele aparece antes da sua vez.", colHUD},
 	{"git blame, revert, --force e stash gastam foco ●. stash poupa o bug.", colHUD},
-	{"corrigir bugs da xp: estagiario -> junior -> pleno -> senior -> staff.", colHUD},
-	{"o stash nao da xp. poupar o passado tem um preco.", colHUD},
+	{"corrigir bugs dá xp: estagiário -> júnior -> pleno -> sênior -> staff.", colHUD},
+	{"o stash não dá xp. poupar o passado tem um preço.", colHUD},
 	{"", nil},
 	{"CONTROLES", colOrigin},
 	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar luta", colHUD},
-	{"t anda sozinho ate o objetivo · z descansa · + e um hotfix (cura)", colHUD},
-	{"enter usa escada · espaco espera · m mapa · esc pausa", colHUD},
+	{"t anda sozinho até o objetivo · z descansa · + é um hotfix (cura)", colHUD},
+	{"enter usa escada · espaço espera · m mapa · esc pausa", colHUD},
 }
 
 func (g *Game) drawHelp(dst *ebiten.Image) {

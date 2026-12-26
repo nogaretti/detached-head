@@ -20,7 +20,7 @@ func (r *Run) Objective() Objective {
 	case r.reflog != nil:
 		return Objective{
 			Goal:   "escape do reflog",
-			Steps:  []string{"ache o portal Ω", "aqui o tempo nao corre: sem viagem"},
+			Steps:  []string{"ache o portal Ω", "aqui o tempo não corre: sem viagem"},
 			Target: r.reflogExit, HasTarget: true, Symbol: 'Ω',
 		}
 
@@ -30,7 +30,7 @@ func (r *Run) Objective() Objective {
 			step = "derrote o reflexo @ que guarda a origem"
 		}
 		return Objective{
-			Goal:   "a origem do repositorio",
+			Goal:   "a origem do repositório",
 			Steps:  []string{step},
 			Target: r.Origin, HasTarget: true, Symbol: '◊',
 		}
@@ -39,7 +39,7 @@ func (r *Run) Objective() Objective {
 		if key, ok := r.KeyPos(); ok {
 			return Objective{
 				Goal:   "dentro de " + r.inside.file,
-				Steps:  []string{"o hash do commit anterior ta aqui! pegue o ¤"},
+				Steps:  []string{"o hash do commit anterior tá aqui! pegue o ¤"},
 				Target: key, HasTarget: true, Symbol: '¤',
 			}
 		}
@@ -55,10 +55,10 @@ func (r *Run) Objective() Objective {
 		case r.Era > 0 && r.HasKey():
 			return Objective{
 				Goal:  "dentro de " + r.inside.file,
-				Steps: []string{"voce tem o hash: aperte , pra voltar no tempo daqui mesmo"},
+				Steps: []string{"você tem o hash: aperte , pra voltar no tempo daqui mesmo"},
 			}
 		case r.Era > 0:
-			step = "o hash nao ta nesse arquivo. saia e tente outro"
+			step = "o hash não tá nesse arquivo. saia e tente outro"
 		}
 		return Objective{
 			Goal:   "dentro de " + r.inside.file,
@@ -69,8 +69,8 @@ func (r *Run) Objective() Objective {
 	case r.Era == 0:
 		door, _ := r.OriginDoor()
 		return Objective{
-			Goal:   "voce chegou na genese",
-			Steps:  []string{"a origem ta dentro de " + r.OriginFile, "pise no > e aperte enter"},
+			Goal:   "você chegou na gênese",
+			Steps:  []string{"a origem tá dentro de " + r.OriginFile, "pise no > e aperte enter"},
 			Target: door, HasTarget: true, Symbol: '>',
 		}
 	}
@@ -78,12 +78,12 @@ func (r *Run) Objective() Objective {
 	if r.HasKey() {
 		return Objective{
 			Goal:  "volte ao primeiro commit",
-			Steps: []string{fmt.Sprintf("voce tem o hash. aperte , pra ir pra era %d", r.Era-1)},
+			Steps: []string{fmt.Sprintf("você tem o hash. aperte , pra ir pra era %d", r.Era-1)},
 		}
 	}
-	where := fmt.Sprintf("ele ta num dos %d arquivos modificados (placa amarela)", len(r.Changed()))
+	where := fmt.Sprintf("ele tá num dos %d arquivos modificados (placa amarela)", len(r.Changed()))
 	if len(r.Changed()) == 1 {
-		where = "ele ta no arquivo modificado (placa amarela)"
+		where = "ele tá no arquivo modificado (placa amarela)"
 	}
 	o := Objective{Goal: "ache o hash do commit anterior", Steps: []string{where}}
 	// aponta pro suspeito mais perto ainda não vasculhado e mantém ele até ser vasculhado,

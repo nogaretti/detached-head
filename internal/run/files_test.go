@@ -23,7 +23,7 @@ func TestEntrarESairDoArquivo(t *testing.T) {
 		t.Fatal("devia ter entrado no core.go")
 	}
 	if got := len(r.Level().Rooms); got != 2 {
-		t.Errorf("core.go tem 2 funcoes, interior tem %d camaras", got)
+		t.Errorf("core.go tem 2 funções, interior tem %d câmaras", got)
 	}
 
 	r.World.Player = r.Level().Stairs
@@ -38,7 +38,7 @@ func TestInteriorContinuaIgual(t *testing.T) {
 	a := r.interiorFor(2, "core.go")
 	a.monsters = nil
 	if b := r.interiorFor(2, "core.go"); b != a || len(b.monsters) != 0 {
-		t.Error("voltar no mesmo arquivo tem que manter o que aconteceu la")
+		t.Error("voltar no mesmo arquivo tem que manter o que aconteceu lá")
 	}
 }
 
@@ -46,7 +46,7 @@ func TestInteractForaDaEscadaNaoFazNada(t *testing.T) {
 	r := New(threeEras(), nil)
 	r.World.Player = r.Levels[2].Start
 	if r.Interact() {
-		t.Error("na praca nao tem escada")
+		t.Error("na praça não tem escada")
 	}
 }
 
@@ -59,13 +59,13 @@ func TestViajarDeDentroDoArquivo(t *testing.T) {
 	r.World.Player = r.inside.level.Rooms[0].Rect.Center()
 
 	if !r.Travel(-1) {
-		t.Fatal("com o hash da pra viajar de dentro do arquivo")
+		t.Fatal("com o hash dá pra viajar de dentro do arquivo")
 	}
 	if r.Era != 1 || r.File() != "core.go" {
-		t.Fatalf("devia estar no core.go da era 1, ta na era %d em %q", r.Era, r.File())
+		t.Fatalf("devia estar no core.go da era 1, tá na era %d em %q", r.Era, r.File())
 	}
 	if !r.World.Map.Walkable(r.World.Player) {
-		t.Error("caiu num lugar que nao e chao")
+		t.Error("caiu num lugar que não e chão")
 	}
 
 	// saindo do arquivo, a porta é a da era nova
@@ -85,7 +85,7 @@ func TestArquivoQueNaoExistiaVaiProReflog(t *testing.T) {
 	r.inside.monsters = nil
 	r.Travel(-1)
 	if !r.InReflog() || r.InFile() {
-		t.Fatal("o arquivo nao existia no passado, devia cair no reflog")
+		t.Fatal("o arquivo não existia no passado, devia cair no reflog")
 	}
 }
 
@@ -105,5 +105,5 @@ func TestBugMostraLinhaDeCodigo(t *testing.T) {
 			return
 		}
 	}
-	t.Errorf("o bug devia ter uma linha de codigo da funcao Grande: %+v", it.monsters[0])
+	t.Errorf("o bug devia ter uma linha de código da função Grande: %+v", it.monsters[0])
 }

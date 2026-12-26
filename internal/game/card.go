@@ -31,7 +31,7 @@ func (g *Game) drawCard(dst *ebiten.Image) {
 	case len(r.Levels) - 1:
 		title = "HEAD"
 	case 0:
-		title = "GENESE · o primeiro commit"
+		title = "GÊNESE · o primeiro commit"
 	}
 	msg := era.Message
 	if len(msg) > 60 {

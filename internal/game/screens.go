@@ -23,7 +23,7 @@ func (g *Game) drawDeath(dst *ebiten.Image) {
 	g.drawScreen(dst, 0.85, 6, []textLine{
 		{"Segmentation fault (core dumped)", colMonster},
 		{"", nil},
-		{fmt.Sprintf("voce chegou ate a era %d de %d", r.Era, len(r.Levels)-1), colHUDAccent},
+		{fmt.Sprintf("você chegou até a era %d de %d", r.Era, len(r.Levels)-1), colHUDAccent},
 		{g.stats(), colHUD},
 		{"", nil},
 		{"r tentar de novo · esc menu", colHUD},
@@ -38,7 +38,7 @@ func (g *Game) drawEnding(dst *ebiten.Image) {
 		short = short[:7]
 	}
 
-	cracks := []string{"voce quase nao tocou no passado.", "mas alguem precisava ter escrito o primeiro bug."}
+	cracks := []string{"você quase não tocou no passado.", "mas alguém precisava ter escrito o primeiro bug."}
 	if r.Paradox > 1 {
 		cracks = []string{fmt.Sprintf("%d paradoxos.", r.Paradox), "cada viagem deixou uma rachadura no tempo."}
 	}
@@ -46,15 +46,15 @@ func (g *Game) drawEnding(dst *ebiten.Image) {
 	g.drawScreen(dst, 0.9, 50, []textLine{
 		{fmt.Sprintf("commit inicial  %s  %q", short, first.Message), colOrigin},
 		{"", nil},
-		{"voce encontrou a origem do repositorio.", colHUDAccent},
+		{"você encontrou a origem do repositório.", colHUDAccent},
 		{"e nela, o primeiro bug.", colHUDAccent},
 		{"", nil},
-		{"git blame aponta pra voce.", colMonster},
+		{"git blame aponta pra você.", colMonster},
 		{"", nil},
 		{cracks[0], colHUD},
 		{cracks[1], colHUD},
-		{"os glitches que voce cacou nasceram das suas viagens.", colHUD},
-		{"o bug que corrompeu esse historico sempre foi voce.", colGlitch},
+		{"os glitches que você caçou nasceram das suas viagens.", colHUD},
+		{"o bug que corrompeu esse histórico sempre foi você.", colGlitch},
 		{"", nil},
 		{g.stats(), colHUD},
 		{"r jogar de novo · esc menu", colHUD},

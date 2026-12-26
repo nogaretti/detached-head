@@ -19,7 +19,7 @@ func TestObjetivoMudaComOEstado(t *testing.T) {
 	}
 	door, _ := r.OriginDoor()
 	if o := r.Objective(); o.Symbol != '>' || o.Target != door {
-		t.Errorf("na genese o alvo devia ser a porta do %s: %+v", r.OriginFile, o)
+		t.Errorf("na gênese o alvo devia ser a porta do %s: %+v", r.OriginFile, o)
 	}
 
 	r.World.Player = door
@@ -44,7 +44,7 @@ func TestObjetivoDentroDeArquivo(t *testing.T) {
 	}
 	r.inside.monsters = nil
 	if o := r.Objective(); o.Symbol != '<' || o.Target != r.inside.level.Stairs {
-		t.Errorf("sem bug devia apontar pra saida: %+v", o)
+		t.Errorf("sem bug devia apontar pra saída: %+v", o)
 	}
 }
 

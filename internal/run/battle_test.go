@@ -31,7 +31,7 @@ func TestBlameDaCritico(t *testing.T) {
 	hp := m.HP
 	r.Act(ActDebug)
 	if hp-m.HP < (r.atk()-1)*2 {
-		t.Errorf("depois do blame o golpe devia ser critico, tirou %d", hp-m.HP)
+		t.Errorf("depois do blame o golpe devia ser crítico, tirou %d", hp-m.HP)
 	}
 }
 
@@ -67,7 +67,7 @@ func TestSemFocoNaoUsa(t *testing.T) {
 	r.Foco = 0
 	r.Act(ActStash)
 	if r.Battle().Done {
-		t.Error("stash custa 3, nao podia ter usado sem foco")
+		t.Error("stash custa 3, não podia ter usado sem foco")
 	}
 }
 
@@ -76,7 +76,7 @@ func TestStashPoupaSemParadoxo(t *testing.T) {
 	r.Act(ActStash)
 	b := r.Battle()
 	if !b.Done || r.Paradox != 0 || r.Kills != 0 {
-		t.Errorf("stash nao mata nem cria paradoxo: done=%v paradoxo=%d kills=%d", b.Done, r.Paradox, r.Kills)
+		t.Errorf("stash não mata nem cria paradoxo: done=%v paradoxo=%d kills=%d", b.Done, r.Paradox, r.Kills)
 	}
 	if r.monsterAt(m.Pos) != nil {
 		t.Error("o bug devia sumir do mapa")
@@ -112,7 +112,7 @@ func TestReflexoImita(t *testing.T) {
 	}
 	for _, a := range r.Actions() {
 		if a.Action == ActStash && a.Enabled {
-			t.Error("nao da pra dar stash no reflexo")
+			t.Error("não dá pra dar stash no reflexo")
 		}
 	}
 }
@@ -122,7 +122,7 @@ func TestPromocao(t *testing.T) {
 	m.HP, m.MaxHP, m.Atk = 1, ranks[1].XP, 0
 	hpBefore := r.MaxHP()
 	r.Act(ActDebug)
-	if r.Rank() != "junior" || r.MaxHP() <= hpBefore {
+	if r.Rank() != "júnior" || r.MaxHP() <= hpBefore {
 		t.Errorf("vencer um bug com %d de vida devia promover: %s, maxhp %d", m.MaxHP, r.Rank(), r.MaxHP())
 	}
 }
@@ -131,6 +131,6 @@ func TestStashNaoDaXP(t *testing.T) {
 	r, _ := fight(t, 2)
 	r.Act(ActStash)
 	if r.XP != 0 {
-		t.Error("stash nao da experiencia")
+		t.Error("stash não da experiência")
 	}
 }

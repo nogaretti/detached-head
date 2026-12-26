@@ -121,7 +121,7 @@ func (g *Game) drawMinimap(dst *ebiten.Image) {
 	}
 	g.centered(dst, g.cellH, title, colOrigin)
 	g.drawLegend(dst, sh-g.cellH*2.5, []legendItem{
-		{colPlayer, "voce"}, {colPortal, "alvo"},
+		{colPlayer, "você"}, {colPortal, "alvo"},
 		{colMonster, fmt.Sprintf("bugs (%d)", len(g.run.Monsters()))},
 		{mmFile, "arquivos"}, {mmDir, "pastas"},
 	})

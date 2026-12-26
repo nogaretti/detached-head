@@ -30,7 +30,7 @@ func TestArquivosModificados(t *testing.T) {
 		t.Errorf("era 1 mudou b.go e c.go, veio %v", got)
 	}
 	if len(ch[2]) != 0 {
-		t.Errorf("era 2 nao mudou nada, veio %v", ch[2])
+		t.Errorf("era 2 não mudou nada, veio %v", ch[2])
 	}
 }
 
@@ -62,7 +62,7 @@ func TestSuspeitosPreferemCodigo(t *testing.T) {
 	})
 	for _, f := range changedFiles(ls)[1] {
 		if f == "pt.json" {
-			t.Error("com 5 arquivos de codigo mudados, o json nao devia ser suspeito")
+			t.Error("com 5 arquivos de código mudados, o json não devia ser suspeito")
 		}
 	}
 }
@@ -85,13 +85,13 @@ func TestPegarOHash(t *testing.T) {
 
 	file := r.keyFile[1]
 	if file != "b.go" && file != "c.go" {
-		t.Fatalf("o hash tinha que estar num arquivo modificado, ta em %q", file)
+		t.Fatalf("o hash tinha que estar num arquivo modificado, tá em %q", file)
 	}
 	r.World.Player = roomOf(r.Levels[1], file).Rect.Center()
 	r.Interact()
 	key, ok := r.KeyPos()
 	if !ok {
-		t.Fatal("o arquivo com o hash nao tem o ¤")
+		t.Fatal("o arquivo com o hash não tem o ¤")
 	}
 	if r.Objective().Target != key {
 		t.Error("o objetivo devia apontar pro hash")
@@ -124,7 +124,7 @@ func TestFuturoSempreLivre(t *testing.T) {
 	r.World.Player = r.Levels[2].Start
 	r.Travel(-1)
 	if !r.Travel(1) {
-		t.Error("voltar pro futuro nao precisa de hash")
+		t.Error("voltar pro futuro não precisa de hash")
 	}
 }
 
@@ -140,6 +140,6 @@ func TestBussolaNaoFicaTrocando(t *testing.T) {
 		}
 	}
 	if r.Objective().Target != first {
-		t.Error("a bussola trocou de alvo antes de vasculhar o primeiro")
+		t.Error("a bússola trocou de alvo antes de vasculhar o primeiro")
 	}
 }

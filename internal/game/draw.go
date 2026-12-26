@@ -334,7 +334,7 @@ func (g *Game) eraTag() string {
 	case len(r.Levels) - 1:
 		return "HEAD"
 	case 0:
-		return "GENESE"
+		return "GÊNESE"
 	}
 	return fmt.Sprintf("era %d/%d", r.Era, len(r.Levels)-1)
 }
@@ -365,7 +365,7 @@ func (g *Game) whereAmI() string {
 	case r.Dir:
 		return r.Path + "/"
 	case r.Lines == 0:
-		return r.Path + " (binario)"
+		return r.Path + " (binário)"
 	}
 	return fmt.Sprintf("%s (%d linhas)", r.Path, r.Lines)
 }

@@ -145,10 +145,10 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	y += g.cellH * 1.4
 
 	if !b.Done && !r.Dead {
-		line("intencao: "+b.Intent.Text, intentColor(b.Intent.Kind))
+		line("intenção: "+b.Intent.Text, intentColor(b.Intent.Kind))
 	}
 	if r.CreatesParadox(m) && !b.Done {
-		line("! voce ta no passado: corrigir esse bug cria um PARADOXO.", colGlitch)
+		line("! você tá no passado: corrigir esse bug cria um PARADOXO.", colGlitch)
 		line("  git stash poupa ele e o futuro continua igual.", colHUD)
 	}
 

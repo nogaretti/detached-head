@@ -86,7 +86,7 @@ func New(levels []dungeon.Level, src Source) *Run {
 	}
 	r.setupKeys()
 	r.ensureEra(era)
-	r.say("detached HEAD. desca ate o primeiro commit e ache a origem.")
+	r.say("detached HEAD. desça até o primeiro commit e ache a origem.")
 	return r
 }
 
@@ -159,16 +159,16 @@ func (r *Run) Travel(dir int) bool {
 	case r.busy():
 		return false
 	case r.reflog != nil:
-		r.say("o tempo nao corre no reflog. ache o portal.")
+		r.say("o tempo não corre no reflog. ache o portal.")
 		return false
 	case target < 0:
-		r.say("nao existe nada antes do primeiro commit.")
+		r.say("não existe nada antes do primeiro commit.")
 		return false
 	case target >= len(r.Levels):
-		r.say("nao da pra ir alem do HEAD.")
+		r.say("não dá pra ir além do HEAD.")
 		return false
 	case dir < 0 && !r.unlocked[target]:
-		r.say("voce precisa do hash do commit anterior. ele ta num dos arquivos modificados (placa amarela).")
+		r.say("você precisa do hash do commit anterior. ele tá num dos arquivos modificados (placa amarela).")
 		return false
 	}
 
@@ -193,7 +193,7 @@ func (r *Run) Travel(dir int) bool {
 		r.say("%s -> %s: %q", direction(dir), short, lvl.Era.Message)
 	} else {
 		r.enterReflog()
-		r.say("esse lugar nao existia em %s. voce caiu no reflog.", short)
+		r.say("esse lugar não existia em %s. você caiu no reflog.", short)
 	}
 	r.World.Turn++
 	r.tick()
@@ -250,7 +250,7 @@ func (r *Run) leaveReflog() {
 		r.World.Player = r.Levels[r.Era].Start
 	}
 	r.landSafely()
-	r.say("voce escapou do reflog.")
+	r.say("você escapou do reflog.")
 }
 
 // o reflog depende de onde e quando você caiu

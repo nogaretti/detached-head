@@ -20,62 +20,62 @@ var hints = []struct {
 	when func(g *Game) bool
 }{
 	{hint{"inicio", []string{
-		"voce ta no HEAD. pra voltar no tempo precisa do hash do commit anterior.",
-		"ele ta escondido num dos arquivos de placa AMARELA (os que mudaram).",
+		"você tá no HEAD. pra voltar no tempo precisa do hash do commit anterior.",
+		"ele está escondido num dos arquivos de placa AMARELA (os que mudaram).",
 	}}, func(g *Game) bool { return g.run.World.Turn == 0 && g.playFrames > 40 }},
 
 	{hint{"pegou", []string{
-		"com o hash na mao, aperte , pra voltar uma era. da pra viajar daqui de dentro:",
-		"voce aparece na versao antiga desse mesmo arquivo. o futuro (.) e sempre livre.",
+		"com o hash na mão, aperte , pra voltar uma era. dá pra viajar daqui de dentro:",
+		"você aparece na versão antiga desse mesmo arquivo. o futuro (.) é sempre livre.",
 	}}, func(g *Game) bool { return g.run.Era > 0 && g.run.HasKey() && g.run.World.Turn > 0 }},
 
 	{hint{"vazio", []string{
-		"o hash nao tava nesse. os arquivos vasculhados ficam com a placa cinza.",
+		"o hash não tava nesse. os arquivos vasculhados ficam com a placa cinza.",
 	}}, func(g *Game) bool {
 		return !g.run.InFile() && g.run.Era > 0 && !g.run.HasKey() && g.anyChecked()
 	}},
 
 	{hint{"auto", []string{
-		"dica: aperte t pra andar sozinho ate o objetivo (para se aparecer bug).",
-		"e z pra descansar ate curar.",
+		"dica: aperte t pra andar sozinho até o objetivo (para se aparecer bug).",
+		"e z pra descansar até curar.",
 	}}, func(g *Game) bool { return g.run.World.Turn >= 15 }},
 
 	{hint{"hotfix", []string{
-		"+ e um hotfix: pise nele pra recuperar vida.",
+		"+ é um hotfix: pise nele pra recuperar vida.",
 	}}, func(g *Game) bool { return len(g.run.Hotfixes()) > 0 }},
 
 	{hint{"porta", []string{
-		"cada sala e um arquivo. o > no meio e a porta.",
+		"cada sala é um arquivo. o > no meio é a porta.",
 		"pise nele e aperte enter pra entrar no arquivo.",
 	}}, func(g *Game) bool { return g.nearTile(world.StairsDown, 4) && !g.run.InFile() }},
 
 	{hint{"dentro", []string{
-		"voce ta DENTRO do arquivo. cada camara e uma funcao do codigo.",
-		"o bug do arquivo mora na maior delas. a saida e o <.",
+		"você tá DENTRO do arquivo. cada câmara é uma função do código.",
+		"o bug do arquivo mora na maior delas. a saída é o <.",
 	}}, func(g *Game) bool { return g.run.InFile() }},
 
 	{hint{"bug", []string{
 		"um bug! esbarre nele pra atacar.",
-		"a letra e a extensao do arquivo: g = .go, maiuscula = arquivo grande.",
+		"a letra é a extensão do arquivo: g = .go, maiúscula = arquivo grande.",
 	}}, func(g *Game) bool { return g.monsterNear(6, false) }},
 
 	{hint{"warning", []string{
-		"~ e um warning: fraco, mas ataca se voce chegar perto.",
+		"~ é um warning: fraco, mas ataca se você chegar perto.",
 	}}, func(g *Game) bool { return g.monsterNear(6, true) }},
 
 	{hint{"reflog", []string{
-		"REFLOG: o lugar onde voce tava nao existia nessa era.",
-		"os textos no chao sao arquivos apagados. ache o portal Ω.",
+		"REFLOG: o lugar onde você tava não existia nessa era.",
+		"os textos no chão são arquivos apagados. ache o portal Ω.",
 	}}, func(g *Game) bool { return g.run.InReflog() }},
 
 	{hint{"paradoxo", []string{
-		"PARADOXO: voce matou um bug no passado e o futuro mudou.",
-		"as eras seguintes vao ter glitches Ж e chao corrompido.",
+		"PARADOXO: você matou um bug no passado e o futuro mudou.",
+		"as eras seguintes vão ter glitches Ж e chão corrompido.",
 	}}, func(g *Game) bool { return g.run.Paradox > 0 && g.run.Era > 0 }},
 
-	{hint{"genese", []string{
-		"GENESE: o primeiro commit do repositorio.",
-		"a origem ◊ ta dentro do maior arquivo. siga a bussola ate o >.",
+	{hint{"gênese", []string{
+		"GÊNESE: o primeiro commit do repositório.",
+		"a origem ◊ tá dentro do maior arquivo. siga a bússola até o >.",
 	}}, func(g *Game) bool { return g.run.Era == 0 && !g.run.InReflog() }},
 
 	{hint{"vida", []string{

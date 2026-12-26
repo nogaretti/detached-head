@@ -43,5 +43,5 @@ func (r *Run) checkOrigin() {
 		return
 	}
 	r.Won = true
-	r.say("git blame aponta pra voce.")
+	r.say("git blame aponta pra você.")
 }

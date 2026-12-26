@@ -65,12 +65,12 @@ func (r *Run) enterFile() bool {
 	r.door = r.World.Player
 	r.World.Map = it.level.Map
 	r.World.Player = it.level.Start
-	r.say("voce entrou em %s (%d secoes).", room.Path, len(it.level.Rooms))
+	r.say("você entrou em %s (%d seções).", room.Path, len(it.level.Rooms))
 	return true
 }
 
 func (r *Run) leaveFile() {
-	r.say("voce saiu de %s.", r.inside.file)
+	r.say("você saiu de %s.", r.inside.file)
 	r.inside = nil
 	r.World.Map = r.Levels[r.Era].Map
 	r.World.Player = r.door
@@ -211,7 +211,7 @@ func (r *Run) travelInFile(dir, target int) {
 		r.World.Map = r.Levels[target].Map
 		r.World.Player = r.door
 		r.enterReflog()
-		r.say("%s nao existia em %s. voce caiu no reflog.", file, short)
+		r.say("%s não existia em %s. você caiu no reflog.", file, short)
 		return
 	}
 
@@ -231,9 +231,9 @@ func (r *Run) travelInFile(dir, target int) {
 	}
 	r.landSafely()
 
-	where := "na mesma funcao"
+	where := "na mesma função"
 	if !landed {
-		where = "na entrada (" + section + " ainda nao existia)"
+		where = "na entrada (" + section + " ainda não existia)"
 	}
 	r.say("%s -> %s, dentro de %s %s.", direction(dir), short, file, where)
 }

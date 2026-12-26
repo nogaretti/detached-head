@@ -96,9 +96,9 @@ func (r *Run) Rest() int {
 		r.Wait()
 	}
 	if n > 0 {
-		r.say("voce descansou %d turnos (♥ %d/%d).", n, r.HP, r.MaxHP())
+		r.say("você descansou %d turnos (♥ %d/%d).", n, r.HP, r.MaxHP())
 	} else if r.Danger() {
-		r.say("nao da pra descansar com bug por perto.")
+		r.say("não dá pra descansar com bug por perto.")
 	}
 	return n
 }

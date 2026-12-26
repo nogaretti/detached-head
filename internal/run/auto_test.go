@@ -22,7 +22,7 @@ func TestAutoStepParaComPerigo(t *testing.T) {
 	m := setup(r, 2)
 	r.World.Player = m.Pos.Add(world.Pos{X: -3})
 	if r.AutoStep() {
-		t.Error("com bug perto o auto nao anda")
+		t.Error("com bug perto o auto não anda")
 	}
 }
 
@@ -36,7 +36,7 @@ func TestDescansar(t *testing.T) {
 	_ = m
 	r.HP = 10
 	if r.Rest() != 0 {
-		t.Error("nao da pra descansar com bug do lado")
+		t.Error("não dá pra descansar com bug do lado")
 	}
 }
 

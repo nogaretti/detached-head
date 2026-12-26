@@ -68,7 +68,7 @@ func TestBugLegadoEMaisTeimoso(t *testing.T) {
 	room := roomOf(threeEras()[1], "core.go")
 	head, legacy := newBug(room, 0), newBug(room, 6)
 	if legacy.MaxHP <= head.MaxHP || legacy.Atk <= head.Atk {
-		t.Errorf("o mesmo bug 6 eras pra tras devia ser mais forte: %d/%d vs %d/%d",
+		t.Errorf("o mesmo bug 6 eras pra trás devia ser mais forte: %d/%d vs %d/%d",
 			legacy.MaxHP, legacy.Atk, head.MaxHP, head.Atk)
 	}
 }
@@ -95,7 +95,7 @@ func TestEsbarrarComecaBatalha(t *testing.T) {
 		t.Fatal("esbarrar no monstro devia abrir a batalha")
 	}
 	if r.World.Player == m.Pos {
-		t.Error("o jogador nao pode entrar no lugar do monstro")
+		t.Error("o jogador não pode entrar no lugar do monstro")
 	}
 	turn := r.World.Turn
 	r.Move(world.Left)
@@ -126,7 +126,7 @@ func TestMatarNoPassadoMudaOFuturo(t *testing.T) {
 	}
 	delete(r.interiors, interiorKey(2, "core.go"))
 	if hasCoreBug(r.interiorFor(2, "core.go")) {
-		t.Error("interior gerado depois do paradoxo nao pode ter o bug")
+		t.Error("interior gerado depois do paradoxo não pode ter o bug")
 	}
 	if r.Paradox != 1 {
 		t.Errorf("matar no passado devia criar 1 paradoxo, criou %d", r.Paradox)
@@ -150,7 +150,7 @@ func TestMatarNoHEADNaoCriaParadoxo(t *testing.T) {
 	m := setup(r, 2)
 	r.kill(m)
 	if r.Paradox != 0 {
-		t.Error("corrigir bug no presente nao é paradoxo")
+		t.Error("corrigir bug no presente não é paradoxo")
 	}
 }
 
@@ -160,7 +160,7 @@ func TestMorrer(t *testing.T) {
 	m.HP, m.MaxHP, m.Atk = 999, 999, 50
 	r.Wait() // ele ta do lado, entao a batalha começa
 	if r.Battle() == nil {
-		t.Fatal("monstro encostado devia comecar a batalha")
+		t.Fatal("monstro encostado devia começar a batalha")
 	}
 	r.Act(ActDebug)
 	if !r.Dead || r.HP != 0 {
@@ -169,7 +169,7 @@ func TestMorrer(t *testing.T) {
 	turn := r.World.Turn
 	r.Move(world.Up)
 	if r.World.Turn != turn {
-		t.Error("morto nao joga")
+		t.Error("morto não joga")
 	}
 }
 
@@ -184,6 +184,6 @@ func TestMonstroPersegue(t *testing.T) {
 	}
 	r.Wait()
 	if m.Pos.X >= start.X {
-		t.Errorf("monstro devia ter andado na direcao do jogador: %v -> %v", start, m.Pos)
+		t.Errorf("monstro devia ter andado na direção do jogador: %v -> %v", start, m.Pos)
 	}
 }

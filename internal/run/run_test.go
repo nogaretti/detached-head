@@ -23,7 +23,7 @@ func roomOf(l dungeon.Level, path string) dungeon.Room {
 			return r
 		}
 	}
-	panic("sala nao encontrada: " + path)
+	panic("sala não encontrada: " + path)
 }
 
 func TestComecaNoHEAD(t *testing.T) {
@@ -42,13 +42,13 @@ func TestViagemMantemPosicao(t *testing.T) {
 		t.Fatal("devia conseguir voltar pro passado")
 	}
 	if r.Era != 0 || r.World.Map != r.Levels[0].Map {
-		t.Error("nao trocou de era")
+		t.Error("não trocou de era")
 	}
 	if r.World.Player != r.Levels[1].Start {
-		t.Errorf("posicao errada: %v", r.World.Player)
+		t.Errorf("posição errada: %v", r.World.Player)
 	}
 	if r.Travel(-1) {
-		t.Error("nao existe era antes da 0")
+		t.Error("não existe era antes da 0")
 	}
 }
 
@@ -56,17 +56,17 @@ func TestCaiNoReflogEVolta(t *testing.T) {
 	r := New(levels(), nil)
 	novo := roomOf(r.Levels[1], "lib/novo.go").Rect.Center()
 	if r.Levels[0].Map.Walkable(novo) {
-		t.Skip("a sala nova coincidiu com chao no passado, teste nao se aplica")
+		t.Skip("a sala nova coincidiu com chão no passado, teste não se aplica")
 	}
 	r.World.Player = novo
 	r.unlocked[0] = true
 
 	r.Travel(-1)
 	if !r.InReflog() {
-		t.Fatal("lib/novo.go nao existia na era 0, devia cair no reflog")
+		t.Fatal("lib/novo.go não existia na era 0, devia cair no reflog")
 	}
 	if r.Travel(1) {
-		t.Error("nao pode viajar de dentro do reflog")
+		t.Error("não pode viajar de dentro do reflog")
 	}
 
 	// teleporta pro lado do portal e entra nele
@@ -83,7 +83,7 @@ func TestCaiNoReflogEVolta(t *testing.T) {
 		t.Fatal("entrou no portal e continuou no reflog")
 	}
 	if r.Era != 0 || !r.Levels[0].Map.Walkable(r.World.Player) {
-		t.Errorf("tinha que voltar pra um chao da era 0, ta em %v", r.World.Player)
+		t.Errorf("tinha que voltar pra um chão da era 0, tá em %v", r.World.Player)
 	}
 }
 

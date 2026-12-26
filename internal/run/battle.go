@@ -78,7 +78,7 @@ func (r *Run) startBattle(m *Monster) {
 	r.battle = &Battle{Enemy: m}
 	switch {
 	case m.ID == mirrorID:
-		r.battle.say("alguem igual a voce bloqueia a origem.")
+		r.battle.say("alguém igual a você bloqueia a origem.")
 	case m.Glitch:
 		r.battle.say("um glitch do tempo te encontrou.")
 	case m.Where != "" && !m.Warning:
@@ -91,8 +91,8 @@ func (r *Run) startBattle(m *Monster) {
 
 var actionTable = []ActionInfo{
 	{ActDebug, "depurar", "ataque normal", 0, true},
-	{ActBlame, "git blame", "acha a fraqueza: o proximo golpe e critico", 2, true},
-	{ActRevert, "git revert", "desfaz o ultimo dano que voce levou", 2, true},
+	{ActBlame, "git blame", "acha a fraqueza: o próximo golpe é crítico", 2, true},
+	{ActRevert, "git revert", "desfaz o último dano que você levou", 2, true},
 	{ActForce, "--force", fmt.Sprintf("%d de dano, mas te machuca %d", forceDamage, forceRecoil), 1, true},
 	{ActStash, "git stash", "guarda o bug e sai da luta sem matar", 3, true},
 }
@@ -105,7 +105,7 @@ func (r *Run) Actions() []ActionInfo {
 		out[i].Enabled = r.Foco >= out[i].Cost
 		if out[i].Action == ActStash && r.battle != nil && r.battle.Enemy.ID == mirrorID {
 			out[i].Enabled = false
-			out[i].Desc = "nao da pra guardar o proprio reflexo"
+			out[i].Desc = "não dá pra guardar o próprio reflexo"
 		}
 		if out[i].Action == ActRevert && r.battle != nil && r.battle.lastHit == 0 {
 			out[i].Enabled = false
@@ -116,7 +116,7 @@ func (r *Run) Actions() []ActionInfo {
 
 func (r *Run) chooseIntent(m *Monster) Intent {
 	if m.ID == mirrorID {
-		return Intent{IntentMimic, "vai IMITAR o que voce fizer"}
+		return Intent{IntentMimic, "vai IMITAR o que você fizer"}
 	}
 	roll := r.rng.IntN(100)
 	switch {
@@ -163,27 +163,27 @@ func (r *Run) Act(a Action) {
 		if b.blamed {
 			dmg *= 2
 			b.blamed = false
-			b.say("CRITICO! o blame mostrou onde doi.")
+			b.say("CRÍTICO! o blame mostrou onde doi.")
 		}
 		m.HP -= dmg
 		b.lastDealt = dmg
-		b.say("voce depurou %s (-%d)", m.Name, dmg)
+		b.say("você depurou %s (-%d)", m.Name, dmg)
 	case ActBlame:
 		b.blamed = true
-		b.say("git blame: %s. o proximo golpe e critico.", blameLine(m))
+		b.say("git blame: %s. o próximo golpe é crítico.", blameLine(m))
 	case ActRevert:
 		heal := b.lastHit + revertBonus
 		r.HP = min(r.MaxHP(), r.HP+heal)
-		b.say("git revert: voce recuperou %d de vida.", heal)
+		b.say("git revert: você recuperou %d de vida.", heal)
 		b.lastHit = 0
 	case ActForce:
 		m.HP -= forceDamage
 		r.HP -= forceRecoil
 		b.lastDealt = forceDamage
-		b.say("--force! %s levou %d e voce levou %d.", m.Name, forceDamage, forceRecoil)
+		b.say("--force! %s levou %d e você levou %d.", m.Name, forceDamage, forceRecoil)
 	case ActStash:
 		r.removeHere(m)
-		b.Done, b.Result = true, fmt.Sprintf("voce guardou %s com git stash. ninguem morreu.", m.Name)
+		b.Done, b.Result = true, fmt.Sprintf("você guardou %s com git stash. ninguém morreu.", m.Name)
 		r.say("%s foi pro stash.", m.Name)
 		return
 	}
@@ -210,9 +210,9 @@ func blameLine(m *Monster) string {
 	case m.Glitch:
 		return "esse glitch nasceu de um paradoxo seu"
 	case m.Warning:
-		return "warning antigo, ninguem nunca resolveu"
+		return "warning antigo, ninguém nunca resolveu"
 	case m.ID == mirrorID:
-		return "o autor desse commit e... voce?"
+		return "o autor desse commit é... você?"
 	}
 	return "bug introduzido em " + m.ID
 }
@@ -242,9 +242,9 @@ func (r *Run) enemyAct(m *Monster) {
 		switch b.lastAction {
 		case ActRevert:
 			m.HP = min(m.MaxHP, m.HP+b.lastDealt)
-			b.say("o reflexo tambem deu revert (+%d)", b.lastDealt)
+			b.say("o reflexo também deu revert (+%d)", b.lastDealt)
 		case ActBlame:
-			b.say("o reflexo te encara de volta. ele sabe quem voce e.")
+			b.say("o reflexo te encara de volta. ele sabe quem você e.")
 		default:
 			hit(max(1, b.lastDealt))
 		}
@@ -270,7 +270,7 @@ func (r *Run) win(m *Monster) {
 	b.Done = true
 	switch {
 	case m.ID == mirrorID:
-		b.Result = "o reflexo se desfez. a origem ta livre."
+		b.Result = "o reflexo se desfez. a origem tá livre."
 	case paradox:
 		b.Result = fmt.Sprintf("%s corrigido. PARADOXO: o futuro mudou.", m.Name)
 	default:

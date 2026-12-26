@@ -12,10 +12,10 @@ type rank struct {
 }
 
 var ranks = []rank{
-	{"estagiario", 0, 40, 5, 5},
-	{"junior", 30, 44, 6, 5},
+	{"estagiário", 0, 40, 5, 5},
+	{"júnior", 30, 44, 6, 5},
 	{"pleno", 80, 48, 6, 6},
-	{"senior", 150, 52, 7, 6},
+	{"sênior", 150, 52, 7, 6},
 	{"staff", 260, 56, 8, 7},
 }
 
@@ -42,7 +42,7 @@ func (r *Run) gainXP(n int) {
 		old := r.MaxHP()
 		r.Seniority++
 		r.HP += r.MaxHP() - old
-		r.say("PROMOCAO! agora voce e %s: mais vida e mais ataque.", r.Rank())
+		r.say("PROMOÇÃO! agora você é %s: mais vida e mais ataque.", r.Rank())
 		if r.battle != nil {
 			r.battle.say("promovido a %s!", r.Rank())
 		}

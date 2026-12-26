@@ -13,7 +13,7 @@ func enterOrigin(t *testing.T, r *Run) {
 	for r.Era > 0 {
 		r.unlocked[r.Era-1] = true
 		if !r.Travel(-1) {
-			t.Fatal("nao conseguiu viajar")
+			t.Fatal("não conseguiu viajar")
 		}
 	}
 	door, ok := r.OriginDoor()
@@ -42,7 +42,7 @@ func TestReflexoGuardaAOrigem(t *testing.T) {
 		t.Fatalf("a origem devia ter o reflexo em cima, tem %+v", guard)
 	}
 	if r.World.Player == r.Origin {
-		t.Error("o jogador nao pode nascer em cima da origem")
+		t.Error("o jogador não pode nascer em cima da origem")
 	}
 }
 

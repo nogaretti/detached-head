@@ -20,7 +20,7 @@ const (
 
 // Monster é o bug que mora num arquivo. Glitch são os que nascem dos paradoxos, Warning são os fracos.
 type Monster struct {
-	ID      string // caminho do arquivo, "paradoxo#N" ou "warn:arquivo#secao"
+	ID      string // caminho do arquivo, "paradoxo#N" ou "warn:arquivo#seção"
 	Name    string
 	Glyph   rune
 	HP      int
@@ -172,7 +172,7 @@ func (r *Run) kill(m *Monster) {
 		return
 	case m.ID == mirrorID:
 		r.Paradox++
-		r.say("o reflexo se desfez. a origem ta livre.")
+		r.say("o reflexo se desfez. a origem tá livre.")
 		return
 	}
 
@@ -192,7 +192,7 @@ func (r *Run) kill(m *Monster) {
 	}
 
 	if r.Era == len(r.Levels)-1 {
-		r.say("voce corrigiu o bug de %s.", m.Name)
+		r.say("você corrigiu o bug de %s.", m.Name)
 		return
 	}
 	r.Paradox++
