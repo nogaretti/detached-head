@@ -63,7 +63,8 @@ func flip(rows []string) []string {
 	return out
 }
 
-// NewConflict escolhe um dos merge conflicts. depth vai de 0 (perto do HEAD) pra cima e puxa os mais difíceis.
+// NewConflict escolhe um dos merge conflicts. depth vai de 0 (perto do HEAD) pra cima e puxa os mais difíceis;
+// negativo é sempre o primeiro (o do treino).
 func NewConflict(seed uint64, depth int) *Puzzle {
 	rng := rand.New(rand.NewPCG(seed, seed^0x5eed))
 	hi := min(len(conflicts), 3+depth*2)

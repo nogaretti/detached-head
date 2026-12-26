@@ -17,6 +17,9 @@ func (r *Run) wantsVault(era int) bool {
 func (r *Run) newVault(era int) *puzzle.Puzzle {
 	depth := len(r.Levels) - 1 - era
 	seed := hashOf("cofre:" + r.Levels[era].Era.Hash)
+	if r.Tutorial {
+		return puzzle.NewConflict(seed, -1)
+	}
 	if depth%2 == 0 {
 		return puzzle.NewConflict(seed, depth/2)
 	}

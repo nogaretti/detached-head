@@ -174,6 +174,9 @@ func snippet(lines []string, sec dungeon.Room, seed uint64) string {
 func (r *Run) populate(it *interior, lines []string) {
 	home := biggest(it.level)
 	age := len(r.Levels) - 1 - it.era
+	if r.Tutorial && it.era == 0 {
+		return
+	}
 	// em arquivo pequeno o centro da câmara pode ser onde o jogador aparece
 	spot := home.Rect.Center()
 	if spot == it.level.Start || spot == it.level.Stairs {
@@ -207,7 +210,7 @@ func (r *Run) populate(it *interior, lines []string) {
 
 	for _, sec := range it.level.Rooms {
 		entrance := sec.Rect.Contains(it.level.Start)
-		if entrance || sec.Label == home.Label || hashOf("warn:"+it.file+"#"+sec.Label)%3 != 0 {
+		if r.Tutorial || entrance || sec.Label == home.Label || hashOf("warn:"+it.file+"#"+sec.Label)%3 != 0 {
 			continue
 		}
 		w := newWarning(it.file, sec, age)

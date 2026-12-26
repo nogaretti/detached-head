@@ -30,6 +30,7 @@ type Run struct {
 	Paradox   int
 	Kills     int
 	Log       []string
+	Tutorial  bool // treino: sem warnings, cofre mais fácil e o passado sem monstro
 
 	// a origem fica dentro de OriginFile na era 0; Origin só é conhecido depois de entrar lá
 	OriginFile string
