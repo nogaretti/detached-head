@@ -148,6 +148,12 @@ func (g *Game) updateCamera() {
 	t := g.tile()
 	fx, fy := g.pl.pos()
 	tx, ty := fx*t, fy*t
+	// mapa pequeno (cofre) que cabe inteiro entre o painel do objetivo e as dicas fica parado nesse meio
+	top, bottom := g.cellH*4.5, g.viewH-g.cellH*5
+	if m := g.run.World.Map; g.viewW > 0 && float64(m.W)*t < g.viewW*0.9 && float64(m.H)*t < bottom-top {
+		mid := (top + bottom) / 2
+		tx, ty = float64(m.W-1)*t/2, float64(m.H-1)*t/2-(mid-g.viewH/2)
+	}
 	if g.camMap != g.run.World.Map || math.Abs(tx-g.camX) > t*10 || math.Abs(ty-g.camY) > t*10 {
 		g.camX, g.camY, g.camMap = tx, ty, g.run.World.Map
 		return
@@ -186,6 +192,7 @@ func (g *Game) bob(seed int) float64 {
 func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 	m := g.run.World.Map
 	t := g.tile()
+	g.viewW, g.viewH = sw, sh
 	ks, exts := g.kinds()
 	age := g.age()
 	ox := math.Round(sw/2 - g.camX - t/2)

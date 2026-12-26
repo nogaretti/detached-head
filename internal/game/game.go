@@ -51,6 +51,8 @@ type Game struct {
 	zoomBias   float64
 	camX, camY float64
 	camMap     *world.Map
+	viewW      float64
+	viewH      float64
 	pl         mover
 	mons       map[*run.Monster]*mover
 	monsMap    *world.Map
