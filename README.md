@@ -3,8 +3,8 @@
 Um roguelike onde a masmorra é o histórico de um repositório git.
 
 Você aponta o jogo pra qualquer repo e ele vira um mapa: pastas viram praças, arquivos viram salas,
-e cada arquivo pode ter um bug morando nele. O objetivo é descer pelo tempo, commit por commit,
-até a origem do repositório no primeiro commit.
+e dá pra entrar em cada arquivo: lá dentro, cada função do código vira uma câmara. O objetivo é descer
+pelo tempo, commit por commit, até a origem do repositório no primeiro commit.
 
 ```
 go run . ~/algum/repo
@@ -15,32 +15,51 @@ go run . ~/algum/repo
 | no git | no jogo |
 |---|---|
 | pasta | praça (roxo) ligada à pasta mãe |
-| arquivo | sala, maior quanto mais linhas tem |
+| arquivo | sala, maior quanto mais linhas tem. o `>` no meio é a porta |
+| função / classe / título | câmara dentro do arquivo, na ordem do código |
 | commits | eras: o histórico é dividido em 8 "fotos" |
-| arquivo grande | bug mais forte (letra maiúscula) |
+| arquivos que mais mudaram | onde o hash do commit anterior pode estar (placa amarela) |
+| arquivo grande | bug mais forte (letra maiúscula), mora na maior função |
 | arquivo apagado | eco perdido no reflog |
 
 ## Viagem no tempo
 
-`,` volta uma era, `.` avança. Cada viagem gasta uma carga de tempo, que recarrega andando.
+Pra voltar uma era (`,`) você precisa do **hash do commit anterior** `¤`. Ele fica escondido dentro
+de um dos 5 arquivos que mais mudaram entre as duas eras, que aparecem com a placa amarela.
+Avançar pro futuro (`.`) é sempre livre.
 
 Você chega na outra era **na mesma posição**. Se aquele lugar não existia naquela época
 (o arquivo ainda não tinha sido criado, por exemplo), você cai no **reflog**: uma caverna
 entre os commits, cheia de ecos de arquivos apagados. Pra sair tem que achar o portal `Ω`.
 
-Matar um bug no passado faz ele sumir daquela era em diante, mas cria um **paradoxo**.
+## Batalha
+
+Esbarrar num bug abre a batalha por turnos. A intenção dele aparece antes da sua vez
+(atacar, ataque forte, se replicar...), e você escolhe:
+
+| ação | foco | |
+|---|---|---|
+| depurar | - | ataque normal |
+| git blame | 2 | acha a fraqueza, o próximo golpe é crítico |
+| git revert | 2 | desfaz o último dano que você levou |
+| --force | 1 | dano enorme, mas te machuca |
+| git stash | 3 | guarda o bug e sai da luta sem matar |
+
+Corrigir (matar) um bug no passado faz ele sumir daquela era em diante, mas cria um **paradoxo**.
 Cada paradoxo vira um glitch `Ж` nas eras do futuro, e o chão dessas eras começa a corromper.
+O `git stash` é o jeito de passar sem mudar a história.
 
 ## Controles
 
 | tecla | ação |
 |---|---|
 | setas / wasd / hjkl | andar (yubn nas diagonais) |
-| esbarrar num monstro | atacar |
+| esbarrar num bug | batalha (no menu: setas + enter, ou 1-5) |
+| enter | entrar / sair do arquivo pela escada |
 | espaço | esperar um turno |
 | `,` `.` | passado / futuro |
-| r | recomeçar (depois de morrer) |
-| q / esc | sair |
+| m | minimapa |
+| esc | pausa |
 
 ## Rodando
 
@@ -51,6 +70,7 @@ go run .                     # o próprio repo do jogo como masmorra
 go run . -eras 4 ~/repo      # menos eras
 go run ./cmd/eras ~/repo     # mostra como o histórico foi dividido
 go run ./cmd/mapa ~/repo     # imprime o mapa do HEAD em ascii
+go run ./cmd/mapa -arquivo main.go ~/repo   # o interior de um arquivo
 go test ./...
 ```
 
@@ -64,6 +84,9 @@ go test ./...
 - **Leitura do histórico** com [go-git](https://github.com/go-git/go-git), seguindo só o primeiro pai de cada commit
   pra ter uma linha do tempo reta. As linhas são contadas uma vez por blob, já que arquivo que não mudou tem o mesmo hash
   em todos os commits. O repo do flutter (89 mil commits) carrega em ~15s, repos normais em menos de 1s.
+- **Interior dos arquivos** gerado a partir do código de verdade daquela era: regex por linguagem
+  (Go, Python, JS/TS, C/C++, Rust, Shell, Lua, QML, Markdown) acha as funções e seções,
+  e quando tem função demais junta sempre o par de vizinhas menor, pra função grande ficar com nome próprio.
 - **Reflog** gerado com autômato celular, com flood fill pra descartar as partes desconectadas
   e um túnel garantindo que o portal sempre é alcançável.
 - **Lógica separada da renderização.** `world`, `dungeon` e `run` são Go puro e testável;
@@ -80,7 +103,7 @@ internal/
 
 ## Ideias pra depois
 
-- itens com comandos git (`stash`, `revert`, `cherry-pick`, `--force`)
+- mais comandos git na batalha (`cherry-pick`, `bisect`)
 - bioma por linguagem
 - NPCs dos contribuidores falando com as mensagens de commit
 - versão web (WebAssembly)
