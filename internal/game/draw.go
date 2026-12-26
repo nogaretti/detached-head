@@ -34,11 +34,16 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 		g.drawCard(screen)
 		g.drawObjective(screen)
 		g.drawStairsPrompt(screen, rows)
-		g.drawHint(screen, rows)
+		if g.tut == nil {
+			g.drawHint(screen, rows)
+		}
 	}
 	g.drawHUD(screen, rows)
 	if b := g.run.Battle(); b != nil && !g.run.Dead {
 		g.drawBattle(screen, b)
+	}
+	if !g.showMap {
+		g.drawTutorial(screen, rows)
 	}
 	switch {
 	case g.run.Won:

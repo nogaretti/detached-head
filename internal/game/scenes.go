@@ -28,6 +28,7 @@ var logo = []string{
 func titleMenu() menu {
 	return menu{items: withQuit([]menuItem{
 		{"novo", "novo jogo", "começar no HEAD"},
+		{"treino", "tutorial", "treino rápido num repo de mentira"},
 		{"ajuda", "como jogar", "objetivo e controles"},
 	})}
 }

@@ -243,7 +243,7 @@ func glitchText(s string, tick int) string {
 
 func (g *Game) introScene() *cutscene {
 	n, o := "", origName
-	return &cutscene{
+	c := &cutscene{
 		beats: []beat{
 			{picPager, n, "03:12. o pager vibra em cima da mesa."},
 			{picPager, n, "SEV-1 · produção fora do ar · repositório " + g.repoName + "."},
@@ -258,8 +258,21 @@ func (g *Game) introScene() *cutscene {
 			{picDescent, o, "e não sai matando tudo no passado. cada bug que morre lá embaixo muda o que vem depois."},
 			{picOrig, o, "ache a origem. eu fico na sua cola."},
 		},
-		end: func(string) { g.newRun() },
+		end: func(choice string) {
+			if choice == "treino" {
+				g.startTutorial()
+			} else {
+				g.newRun()
+			}
+		},
 	}
+	if !g.trained {
+		c.choice = &menu{items: []menuItem{
+			{"treino", "treinar primeiro", "um repo de mentira"},
+			{"descer", "descer agora", ""},
+		}}
+	}
+	return c
 }
 
 func (g *Game) outroScene() *cutscene {

@@ -134,7 +134,7 @@ func (g *Game) age() int {
 	if g.run.InReflog() {
 		return 0
 	}
-	return len(g.levels) - 1 - g.run.Era
+	return len(g.run.Levels) - 1 - g.run.Era
 }
 
 func tileSeed(x, y int) uint32 {

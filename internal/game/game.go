@@ -74,6 +74,8 @@ type Game struct {
 
 	cut       *cutscene
 	outroDone bool
+	tut       *tutorial
+	trained   bool // já fez o treino nessa sessão
 
 	sfx *sounds
 
@@ -121,7 +123,12 @@ func (g *Game) setScale(s float64) {
 }
 
 func (g *Game) newRun() {
-	g.run = run.New(g.levels, g.files)
+	g.begin(run.New(g.levels, g.files))
+}
+
+func (g *Game) begin(r *run.Run) {
+	g.run = r
+	g.tut = nil
 	g.flash = flashFrames
 	g.overFrames = 0
 	g.playFrames = 0
@@ -154,6 +161,8 @@ func (g *Game) Update() error {
 		switch g.titleMenu.update() {
 		case "novo":
 			g.play(g.introScene())
+		case "treino":
+			g.startTutorial()
 		case "ajuda":
 			g.helpBack, g.scene = sceneTitle, sceneHelp
 		case "sair":
@@ -213,7 +222,14 @@ func (g *Game) updatePlay() {
 		g.scale = 0 // força recalcular
 		g.setScale(ebiten.Monitor().DeviceScaleFactor())
 	}
-	g.updateHints()
+	if g.tut != nil {
+		g.updateTutorial()
+		if g.scene != scenePlay {
+			return
+		}
+	} else {
+		g.updateHints()
+	}
 	g.updateCard()
 
 	if g.showMap {
@@ -238,7 +254,11 @@ func (g *Game) updatePlay() {
 			return
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
-			g.newRun()
+			if g.tut != nil {
+				g.startTutorial()
+			} else {
+				g.newRun()
+			}
 		}
 		return
 	}
