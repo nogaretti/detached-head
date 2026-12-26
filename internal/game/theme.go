@@ -11,6 +11,8 @@ var (
 	colFloor      = hex(0x2b2e3b)
 	colWall       = hex(0x5c6178)
 	colPlayer     = hex(0xf2c14e)
+	colLabel      = hex(0x7f9cd8)
+	colDirLabel   = hex(0xc58fdb)
 	colHUD        = hex(0x8a90a8)
 	colHUDAccent  = hex(0xe8e9f0)
 )
