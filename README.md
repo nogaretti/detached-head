@@ -25,8 +25,11 @@ go run . ~/algum/repo
 ## Viagem no tempo
 
 Pra voltar uma era (`,`) você precisa do **hash do commit anterior** `¤`. Ele fica escondido dentro
-de um dos 5 arquivos que mais mudaram entre as duas eras, que aparecem com a placa amarela.
-Avançar pro futuro (`.`) é sempre livre.
+de um dos 5 arquivos (de código, de preferência) que mais mudaram entre as duas eras, que aparecem com
+a placa amarela, e sempre tem um bug guardando. Avançar pro futuro (`.`) é sempre livre.
+
+Dá pra viajar de dentro de um arquivo: você aparece na versão antiga dele, na mesma função se ela
+já existia. Se o arquivo ainda nem existia, cai no reflog.
 
 Você chega na outra era **na mesma posição**. Se aquele lugar não existia naquela época
 (o arquivo ainda não tinha sido criado, por exemplo), você cai no **reflog**: uma caverna
@@ -45,9 +48,15 @@ Esbarrar num bug abre a batalha por turnos. A intenção dele aparece antes da s
 | --force | 1 | dano enorme, mas te machuca |
 | git stash | 3 | guarda o bug e sai da luta sem matar |
 
+Cada bug mostra uma linha de código de verdade da função onde ele mora. Quanto mais antiga a era,
+mais teimoso o bug (bug legado é mais difícil de matar, todo mundo sabe).
+
+Corrigir bug dá experiência e promove: estagiário, júnior, pleno, sênior, staff. Cada nível dá mais vida
+e ataque.
+
 Corrigir (matar) um bug no passado faz ele sumir daquela era em diante, mas cria um **paradoxo**.
 Cada paradoxo vira um glitch `Ж` nas eras do futuro, e o chão dessas eras começa a corromper.
-O `git stash` é o jeito de passar sem mudar a história.
+O `git stash` é o jeito de passar sem mudar a história, mas não dá experiência.
 
 ## Controles
 
@@ -56,6 +65,8 @@ O `git stash` é o jeito de passar sem mudar a história.
 | setas / wasd / hjkl | andar (yubn nas diagonais) |
 | esbarrar num bug | batalha (no menu: setas + enter, ou 1-5) |
 | enter | entrar / sair do arquivo pela escada |
+| t | anda sozinho até o objetivo (para se aparecer bug) |
+| z | descansa até curar |
 | espaço | esperar um turno |
 | `,` `.` | passado / futuro |
 | m | minimapa |
@@ -89,6 +100,7 @@ go test ./...
   e quando tem função demais junta sempre o par de vizinhas menor, pra função grande ficar com nome próprio.
 - **Reflog** gerado com autômato celular, com flood fill pra descartar as partes desconectadas
   e um túnel garantindo que o portal sempre é alcançável.
+- **Sons sintetizados no código** (onda quadrada, triangular e ruído), sem nenhum arquivo de áudio.
 - **Lógica separada da renderização.** `world`, `dungeon` e `run` são Go puro e testável;
   só o pacote `game` conhece o [Ebitengine](https://ebitengine.org).
 
