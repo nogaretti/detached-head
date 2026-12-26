@@ -45,14 +45,14 @@ func hasBug(f dungeon.Room) bool {
 
 func newBug(f dungeon.Room) *Monster {
 	name := path.Base(f.Path)
-	hp := min(2+f.Lines/30, 30)
+	hp := min(2+f.Lines/30, 24)
 	return &Monster{
 		ID:    f.Path,
 		Name:  name,
 		Glyph: glyphFor(name, f.Lines),
 		HP:    hp,
 		MaxHP: hp,
-		Atk:   min(1+f.Lines/250, 6),
+		Atk:   min(1+f.Lines/400, 4),
 		Pos:   f.Rect.Center(),
 	}
 }

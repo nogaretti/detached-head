@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	MaxHP      = 30
+	MaxHP      = 40
 	regenEvery = 8
-	playerAtk  = 4
+	playerAtk  = 5
 	maxLog     = 50
 	maxEchoes  = 10
 )

@@ -6,7 +6,7 @@ import (
 )
 
 const (
-	mirrorHP  = 25
+	mirrorHP  = 30
 	mirrorAtk = 4
 	mirrorID  = "origem"
 )
