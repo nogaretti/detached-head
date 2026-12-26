@@ -20,6 +20,7 @@ const (
 	ActRevert
 	ActForce
 	ActStash
+	ActMerge // só contra o boss, quando ele tá fraco
 )
 
 type ActionInfo struct {
@@ -52,12 +53,14 @@ type Battle struct {
 	Log    []string
 	Done   bool   // acabou (vitória ou stash), esperando o jogador confirmar
 	Result string // o que aparece no fim
+	Phase  int    // fase do boss: 0, 1 (metade da vida), 2 (dá pra fazer merge)
 
 	blamed     bool
 	lastHit    int // último dano que o jogador levou, pro revert
 	lastDealt  int
 	lastAction Action
 	acted      bool
+	round      int
 }
 
 func (b *Battle) say(format string, args ...any) {
@@ -78,7 +81,7 @@ func (r *Run) startBattle(m *Monster) {
 	r.battle = &Battle{Enemy: m}
 	switch {
 	case m.ID == mirrorID:
-		r.battle.say("alguém igual a você bloqueia a origem.")
+		r.battle.say("HEAD@{1}, você de ontem à noite, bloqueia a origem.")
 	case m.Glitch:
 		r.battle.say("um glitch do tempo te encontrou.")
 	case m.Where != "" && !m.Warning:
@@ -111,11 +114,35 @@ func (r *Run) Actions() []ActionInfo {
 			out[i].Enabled = false
 		}
 	}
+	if b := r.battle; b != nil && b.Enemy.ID == mirrorID && b.Phase >= 2 {
+		out = append(out, ActionInfo{ActMerge, "git merge", "junta a história dele com a sua, sem apagar ninguém", 0, true})
+	}
 	return out
+}
+
+// a fase sobe conforme o boss perde vida; cada fase nova tem fala na tela
+func (r *Run) updatePhase() {
+	b := r.battle
+	m := b.Enemy
+	if m.ID != mirrorID || m.HP <= 0 {
+		return
+	}
+	switch pct := m.HP * 100 / m.MaxHP; {
+	case pct <= mergeBelow && b.Phase < 2:
+		b.Phase = 2
+		b.say("ORIG: espera! você não precisa apagar ele.")
+	case pct <= 50 && b.Phase < 1:
+		b.Phase = 1
+		b.say("HEAD@{1} lembra de tudo que você esqueceu.")
+	}
 }
 
 func (r *Run) chooseIntent(m *Monster) Intent {
 	if m.ID == mirrorID {
+		// na segunda metade ele alterna entre imitar e o force push de ontem
+		if r.battle != nil && r.battle.Phase >= 1 && r.battle.round%2 == 0 {
+			return Intent{IntentHeavy, "prepara o --force de ontem à noite"}
+		}
 		return Intent{IntentMimic, "vai IMITAR o que você fizer"}
 	}
 	roll := r.rng.IntN(100)
@@ -181,6 +208,12 @@ func (r *Run) Act(a Action) {
 		r.HP -= forceRecoil
 		b.lastDealt = forceDamage
 		b.say("--force! %s levou %d e você levou %d.", m.Name, forceDamage, forceRecoil)
+	case ActMerge:
+		r.removeHere(m)
+		r.Merged = true
+		b.Done, b.Result = true, "git merge: as duas histórias viraram uma. a origem tá livre."
+		r.say("você fez merge com HEAD@{1}.")
+		return
 	case ActStash:
 		r.removeHere(m)
 		b.Done, b.Result = true, fmt.Sprintf("você guardou %s com git stash. ninguém morreu.", m.Name)
@@ -194,13 +227,19 @@ func (r *Run) Act(a Action) {
 		r.die()
 		return
 	}
+	// o boss sempre aguenta até o jogador ver que dá pra fazer merge
+	if m.ID == mirrorID && m.HP <= 0 && b.Phase < 2 {
+		m.HP = 1
+	}
 	if m.HP <= 0 {
 		r.win(m)
 		return
 	}
 
 	r.enemyAct(m)
+	b.round++
 	if !r.Dead {
+		r.updatePhase()
 		b.Intent = r.chooseIntent(m)
 	}
 }
@@ -270,7 +309,7 @@ func (r *Run) win(m *Monster) {
 	b.Done = true
 	switch {
 	case m.ID == mirrorID:
-		b.Result = "o reflexo se desfez. a origem tá livre."
+		b.Result = "git reset --hard: HEAD@{1} se desfez. a origem tá livre."
 	case paradox:
 		b.Result = fmt.Sprintf("%s corrigido. PARADOXO: o futuro mudou.", m.Name)
 	default:

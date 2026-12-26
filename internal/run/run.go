@@ -31,6 +31,7 @@ type Run struct {
 	Kills     int
 	Log       []string
 	Tutorial  bool // treino: sem warnings, cofre mais fácil e o passado sem monstro
+	Merged    bool // fez merge com o reflexo em vez de apagar ele
 
 	// a origem fica dentro de OriginFile na era 0; Origin só é conhecido depois de entrar lá
 	OriginFile string

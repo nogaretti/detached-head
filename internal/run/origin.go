@@ -6,9 +6,12 @@ import (
 )
 
 const (
-	mirrorHP  = 34
+	mirrorHP  = 40
 	mirrorAtk = 4
 	mirrorID  = "origem"
+	// BossName é como o reflexo se apresenta: a posição do HEAD um passo antes no reflog
+	BossName   = "HEAD@{1}"
+	mergeBelow = 35 // % de vida do boss abaixo do qual aparece o git merge
 )
 
 // a origem fica dentro do maior arquivo do primeiro commit, onde o primeiro bug nasceu
@@ -24,8 +27,11 @@ func originFile(first dungeon.Level) string {
 
 // o guardião da origem é um reflexo do jogador
 func mirror(at world.Pos) *Monster {
-	return &Monster{ID: mirrorID, Name: "???", Glyph: '@', HP: mirrorHP, MaxHP: mirrorHP, Atk: mirrorAtk, Pos: at}
+	return &Monster{ID: mirrorID, Name: BossName, Glyph: '@', HP: mirrorHP, MaxHP: mirrorHP, Atk: mirrorAtk, Pos: at}
 }
+
+// Boss diz se esse é o reflexo da origem.
+func (m *Monster) Boss() bool { return m.ID == mirrorID }
 
 // OriginVisible diz se o jogador tá dentro do arquivo da origem, na gênese.
 func (r *Run) OriginVisible() bool {

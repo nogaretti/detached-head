@@ -172,7 +172,7 @@ func (r *Run) kill(m *Monster) {
 		return
 	case m.ID == mirrorID:
 		r.Paradox++
-		r.say("o reflexo se desfez. a origem tá livre.")
+		r.say("HEAD@{1} se desfez. apagar a si mesmo também é um paradoxo.")
 		return
 	}
 
