@@ -1,3 +1,5 @@
+//go:build !js
+
 package history
 
 import (
@@ -6,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"time"
 
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
@@ -15,21 +16,6 @@ import (
 
 // arquivos maiores que isso não são lidos (lockfiles, assets, etc)
 const maxFileSize = 512 * 1024
-
-type File struct {
-	Path  string
-	Lines int
-	Hash  string // hash do blob, pra ler o conteúdo depois
-}
-
-// Era é uma "foto" do repositório num commit. Era 0 é a mais antiga.
-type Era struct {
-	Index   int
-	Hash    string
-	When    time.Time
-	Message string
-	Files   []File
-}
 
 type Repo struct {
 	git *git.Repository
