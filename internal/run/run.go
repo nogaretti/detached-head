@@ -50,6 +50,7 @@ type Run struct {
 	keyFile  map[int]string          // era -> arquivo onde tá o hash da era anterior
 	unlocked map[int]bool            // eras do passado que já dá pra visitar
 	checked  map[int]map[string]bool // arquivos já vasculhados em cada era
+	chasing  map[int]string          // suspeito pra onde a bússola aponta em cada era
 
 	monsters  map[int][]*Monster
 	killedAt  map[string]int // arquivo -> primeira era em que o bug dele morreu
@@ -77,6 +78,7 @@ func New(levels []dungeon.Level, src Source) *Run {
 		OriginFile: originFile(levels[0]),
 		src:        src,
 		interiors:  map[string]*interior{},
+		chasing:    map[int]string{},
 	}
 	r.setupKeys()
 	r.ensureEra(era)

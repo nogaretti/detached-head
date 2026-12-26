@@ -80,18 +80,26 @@ func (r *Run) Objective() Objective {
 		where = "ele ta no arquivo modificado (placa amarela)"
 	}
 	o := Objective{Goal: "ache o hash do commit anterior", Steps: []string{where}}
-	// aponta pro arquivo modificado ainda não vasculhado mais perto
-	best := -1
-	for _, f := range r.Changed() {
-		room, ok := r.fileIn(r.Era, f)
-		if !ok || r.Checked(f) {
-			continue
+	// aponta pro suspeito mais perto ainda não vasculhado e mantém ele até ser vasculhado,
+	// senão com dois suspeitos na mesma distância a bússola fica trocando e o jogador anda em zigue-zague
+	target := r.chasing[r.Era]
+	if target == "" || r.Checked(target) {
+		target = ""
+		best := -1
+		for _, f := range r.Changed() {
+			room, ok := r.fileIn(r.Era, f)
+			if !ok || r.Checked(f) {
+				continue
+			}
+			c := room.Rect.Center()
+			if d := max(abs(c.X-r.World.Player.X), abs(c.Y-r.World.Player.Y)); best < 0 || d < best {
+				best, target = d, f
+			}
 		}
-		c := room.Rect.Center()
-		d := max(abs(c.X-r.World.Player.X), abs(c.Y-r.World.Player.Y))
-		if best < 0 || d < best {
-			best, o.Target, o.HasTarget, o.Symbol = d, c, true, '>'
-		}
+		r.chasing[r.Era] = target
+	}
+	if room, ok := r.fileIn(r.Era, target); ok {
+		o.Target, o.HasTarget, o.Symbol = room.Rect.Center(), true, '>'
 	}
 	return o
 }

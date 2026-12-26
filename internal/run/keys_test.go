@@ -127,3 +127,19 @@ func TestFuturoSempreLivre(t *testing.T) {
 		t.Error("voltar pro futuro nao precisa de hash")
 	}
 }
+
+func TestBussolaNaoFicaTrocando(t *testing.T) {
+	r := New(keyEras(), nil)
+	r.World.Player = r.Levels[2].Start
+	r.Travel(-1) // era 1 tem 2 suspeitos (b.go e c.go)
+	first := r.Objective().Target
+	// anda pro outro lado: o alvo continua o mesmo até vasculhar
+	for _, f := range r.Changed() {
+		if c := roomOf(r.Levels[1], f).Rect.Center(); c != first {
+			r.World.Player = c
+		}
+	}
+	if r.Objective().Target != first {
+		t.Error("a bussola trocou de alvo antes de vasculhar o primeiro")
+	}
+}
