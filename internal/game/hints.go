@@ -25,8 +25,8 @@ var hints = []struct {
 	}}, func(g *Game) bool { return g.run.World.Turn == 0 && g.playFrames > 40 }},
 
 	{hint{"pegou", []string{
-		"com o hash na mao, saia do arquivo (<) e aperte , pra voltar uma era.",
-		"voltar pro futuro (.) e sempre livre.",
+		"com o hash na mao, aperte , pra voltar uma era. da pra viajar daqui de dentro:",
+		"voce aparece na versao antiga desse mesmo arquivo. o futuro (.) e sempre livre.",
 	}}, func(g *Game) bool { return g.run.Era > 0 && g.run.HasKey() && g.run.World.Turn > 0 }},
 
 	{hint{"vazio", []string{

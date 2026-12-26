@@ -150,3 +150,52 @@ func (r *Run) populate(it *interior) {
 		it.monsters = append(it.monsters, newWarning(it.file, sec, age))
 	}
 }
+
+// travelInFile viaja sem sair do arquivo: o jogador aparece na versão dele da outra era,
+// na mesma função se ela já existia. Se o arquivo inteiro não existia, cai no reflog.
+func (r *Run) travelInFile(dir, target int) {
+	file := r.inside.file
+	section := ""
+	if room := r.inside.level.RoomAt(r.World.Player); room != nil {
+		section = room.Label
+	}
+	short := r.Levels[target].Era.Hash
+	if len(short) > 7 {
+		short = short[:7]
+	}
+
+	r.Era = target
+	r.ensureEra(target)
+	room, existed := r.fileIn(target, file)
+	if !existed {
+		// volta pro mapa da era na porta de onde ele entrou, e de lá cai no reflog
+		r.inside = nil
+		r.World.Map = r.Levels[target].Map
+		r.World.Player = r.door
+		r.enterReflog()
+		r.say("%s nao existia em %s. voce caiu no reflog.", file, short)
+		return
+	}
+
+	it := r.interiorFor(target, file)
+	r.inside = it
+	r.door = room.Rect.Center()
+	r.markChecked(it)
+	r.World.Map = it.level.Map
+	r.World.Player = it.level.Start
+	landed := false
+	for _, sec := range it.level.Rooms {
+		if sec.Label == section && section != "" {
+			r.World.Player = sec.Rect.Center()
+			landed = true
+			break
+		}
+	}
+	r.landSafely()
+
+	where := "na mesma funcao"
+	if !landed {
+		where = "na entrada (" + section + " ainda nao existia)"
+	}
+	r.say("%s -> %s, dentro de %s %s.", direction(dir), short, file, where)
+}

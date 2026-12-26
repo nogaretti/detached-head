@@ -140,5 +140,5 @@ func (r *Run) pickKey() {
 	if len(short) > 7 {
 		short = short[:7]
 	}
-	r.say("voce pegou o hash %s! saia do arquivo e aperte , pra voltar no tempo.", short)
+	r.say("voce pegou o hash %s! aperte , pra voltar no tempo (da pra viajar daqui mesmo).", short)
 }

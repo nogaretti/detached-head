@@ -51,7 +51,13 @@ func (r *Run) Objective() Objective {
 			}
 		}
 		step := "nada mais aqui. saia pela escada < (enter)"
-		if r.Era > 0 && !r.HasKey() {
+		switch {
+		case r.Era > 0 && r.HasKey():
+			return Objective{
+				Goal:  "dentro de " + r.inside.file,
+				Steps: []string{"voce tem o hash: aperte , pra voltar no tempo daqui mesmo"},
+			}
+		case r.Era > 0:
 			step = "o hash nao ta nesse arquivo. saia e tente outro"
 		}
 		return Objective{

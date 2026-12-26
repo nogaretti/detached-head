@@ -107,6 +107,7 @@ var helpText = []textLine{
 	{"VIAGEM NO TEMPO", colOrigin},
 	{"pra voltar uma era (,) voce precisa do hash do commit anterior ¤.", colHUD},
 	{"ele ta dentro de um dos arquivos que mudaram: as placas amarelas.", colHUD},
+	{"da pra viajar de dentro de um arquivo: voce aparece na versao antiga dele.", colHUD},
 	{"avancar pro futuro (.) e sempre livre.", colHUD},
 	{"voce chega na mesma posicao. se ali nao existia nada naquela epoca,", colHUD},
 	{"voce cai no REFLOG: ache o portal Ω pra sair.", colHUD},

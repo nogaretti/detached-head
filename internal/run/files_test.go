@@ -25,9 +25,6 @@ func TestEntrarESairDoArquivo(t *testing.T) {
 	if got := len(r.Level().Rooms); got != 2 {
 		t.Errorf("core.go tem 2 funcoes, interior tem %d camaras", got)
 	}
-	if r.Travel(-1) {
-		t.Error("nao pode viajar de dentro do arquivo")
-	}
 
 	r.World.Player = r.Level().Stairs
 	r.Interact()
@@ -50,5 +47,44 @@ func TestInteractForaDaEscadaNaoFazNada(t *testing.T) {
 	r.World.Player = r.Levels[2].Start
 	if r.Interact() {
 		t.Error("na praca nao tem escada")
+	}
+}
+
+func TestViajarDeDentroDoArquivo(t *testing.T) {
+	r := New(threeEras(), nil)
+	r.unlocked[1] = true
+	r.World.Player = roomOf(r.Levels[2], "core.go").Rect.Center()
+	r.Interact()
+	r.inside.monsters = nil
+	r.World.Player = r.inside.level.Rooms[0].Rect.Center()
+
+	if !r.Travel(-1) {
+		t.Fatal("com o hash da pra viajar de dentro do arquivo")
+	}
+	if r.Era != 1 || r.File() != "core.go" {
+		t.Fatalf("devia estar no core.go da era 1, ta na era %d em %q", r.Era, r.File())
+	}
+	if !r.World.Map.Walkable(r.World.Player) {
+		t.Error("caiu num lugar que nao e chao")
+	}
+
+	// saindo do arquivo, a porta é a da era nova
+	r.World.Player = r.Level().Stairs
+	r.Interact()
+	if r.World.Player != roomOf(r.Levels[1], "core.go").Rect.Center() || r.World.Map != r.Levels[1].Map {
+		t.Error("saiu no lugar errado")
+	}
+}
+
+func TestArquivoQueNaoExistiaVaiProReflog(t *testing.T) {
+	r := New(levels(), nil) // lib/novo.go só existe na era 1
+	r.unlocked[0] = true
+	door := roomOf(r.Levels[1], "lib/novo.go").Rect.Center()
+	r.World.Player = door
+	r.Interact()
+	r.inside.monsters = nil
+	r.Travel(-1)
+	if !r.InReflog() || r.InFile() {
+		t.Fatal("o arquivo nao existia no passado, devia cair no reflog")
 	}
 }

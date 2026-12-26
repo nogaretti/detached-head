@@ -153,9 +153,6 @@ func (r *Run) Travel(dir int) bool {
 	case r.reflog != nil:
 		r.say("o tempo nao corre no reflog. ache o portal.")
 		return false
-	case r.inside != nil:
-		r.say("saia do arquivo pra viajar: volte na escada < e aperte enter.")
-		return false
 	case target < 0:
 		r.say("nao existe nada antes do primeiro commit.")
 		return false
@@ -165,6 +162,13 @@ func (r *Run) Travel(dir int) bool {
 	case dir < 0 && !r.unlocked[target]:
 		r.say("voce precisa do hash do commit anterior. ele ta num dos arquivos modificados (placa amarela).")
 		return false
+	}
+
+	if r.inside != nil {
+		r.travelInFile(dir, target)
+		r.World.Turn++
+		r.tick()
+		return true
 	}
 
 	r.Era = target
