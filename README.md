@@ -12,6 +12,18 @@ go run . ~/algum/repo
 
 Ou joga no navegador: **https://nogaretti.github.io/detached-head/**
 
+## A história
+
+03:12, o pager vibra. Produção fora do ar, o histórico do repositório corrompido, commits antigos
+vazando glitch. Você é o plantonista, ninguém mais atende, e você não lembra de nada da noite passada.
+
+Quem aparece pra ajudar é o **ORIG_HEAD**, um fantasminha que guarda onde o HEAD tava antes da última
+besteira. Ele te guia pelo histórico até o primeiro commit, onde a corrupção começou. O que tem lá embaixo
+(e quem fez a besteira) fica pra quem jogar. O final muda conforme quantos paradoxos você deixou no caminho.
+
+Na primeira partida dá pra fazer o **tutorial**: um repo de mentira com duas eras onde o ORIG ensina
+cada coisa na hora em que ela aparece.
+
 ## Como o repo vira masmorra
 
 | no git | no jogo |
@@ -36,6 +48,19 @@ já existia. Se o arquivo ainda nem existia, cai no reflog.
 Você chega na outra era **na mesma posição**. Se aquele lugar não existia naquela época
 (o arquivo ainda não tinha sido criado, por exemplo), você cai no **reflog**: uma caverna
 entre os commits, cheia de ecos de arquivos apagados. Pra sair tem que achar o portal `Ω`.
+
+## Cofres
+
+Em boa parte das eras o hash não fica largado no chão: fica trancado num cofre (a porta de metal com `#`)
+dentro do arquivo, e o cofre só abre resolvendo um puzzle. São dois tipos, alternando conforme a era:
+
+- **merge conflict**: empurrar os blocos de conflito (`<<<` `===` `>>>`) até os marcadores, estilo sokoban.
+  São 7 desenhados à mão (e espelhados), e quanto mais fundo no passado, mais difíceis
+- **testes quebrados**: uma grade de testes vermelhos e verdes. Consertar um teste inverte os vizinhos
+  em cruz (teste frágil é assim), e o portão abre quando tudo fica verde
+
+`backspace` desfaz e `r` recomeça. Todo puzzle é testado por um resolvedor (BFS) que joga a solução
+pelos comandos de verdade, então não tem cofre impossível.
 
 ## Batalha
 
@@ -71,6 +96,7 @@ O `git stash` é o jeito de passar sem mudar a história, mas não dá experiên
 | z | descansa até curar |
 | espaço | esperar um turno |
 | `,` `.` | passado / futuro |
+| backspace / r | desfaz / recomeça o puzzle do cofre |
 | m | minimapa |
 | `-` `=` | zoom |
 | esc | pausa |
@@ -110,7 +136,11 @@ desenho tem o tamanho certo e só usa cores da paleta.
 
 - você é um dev de capuz; os bugs são besouros com a cor da linguagem do arquivo (com chifres se o
   arquivo for grande); o warning é um cone, o glitch é um Ж que se desmancha, o reflexo é você em vermelho
-- as paredes são geradas: blocos escuros com "linhas de código" de tracinhos coloridos com indentação
+- o dev tem três vistas (frente, costas e lado) com passo, e desliza de um tile pro outro levantando poeira
+- as paredes são em 3/4: o topo é liso e a face virada pro chão tem "linhas de código" de tracinhos coloridos
+  com indentação, às vezes com um monitor piscando. O chão ganha a cor da linguagem do arquivo e umas coisas
+  largadas (papel, cabo, caneca, disquete), e fica mais rachado nas eras antigas
+- as câmaras grandes têm pilares, que viram racks de servidor com led piscando
 - o logo da tela de título usa uma fonte em blocos 5x7 própria, e o fundo é um gráfico de commits animado
 - o texto usa a [bitmapfont](https://github.com/hajimehoshi/bitmapfont) (Apache 2.0)
 
@@ -138,6 +168,7 @@ internal/
   history/   le o repo e divide em eras
   pack/      empacota as eras pro navegador
   art/       paleta, sprites e tiles desenhados no código
+  puzzle/    os cofres e o resolvedor deles
   dungeon/   gera as masmorras e o reflog
   world/     mapa e movimento
   run/       estado da partida: viagem no tempo, combate, paradoxos
@@ -146,7 +177,6 @@ internal/
 
 ## Ideias pra depois
 
-- mais comandos git na batalha (`cherry-pick`, `bisect`)
-- bioma por linguagem
+- mais comandos git na batalha (`cherry-pick`)
+- um terceiro cofre: `git bisect`, achar o commit ruim com poucas tentativas
 - NPCs dos contribuidores falando com as mensagens de commit
-- versão web (WebAssembly)
