@@ -38,9 +38,17 @@ func pauseMenu() menu {
 		{"continuar", ""},
 		{"como jogar", ""},
 		{"recomeçar", "nova partida no mesmo repo"},
+		{soundLabel(false), ""},
 		{"voltar ao título", ""},
 		{"sair", ""},
 	}}
+}
+
+func soundLabel(muted bool) string {
+	if muted {
+		return "som: desligado"
+	}
+	return "som: ligado"
 }
 
 func (g *Game) centered(dst *ebiten.Image, y float64, s string, c color.Color) {

@@ -50,8 +50,10 @@ type Game struct {
 
 	cardEra  int
 	cardLeft int
-	bigFace  *text.GoTextFace
-	midFace  *text.GoTextFace
+
+	sfx     *sounds
+	bigFace *text.GoTextFace
+	midFace *text.GoTextFace
 
 	src          *text.GoTextFaceSource
 	face         *text.GoTextFace
@@ -80,6 +82,7 @@ func New(levels []dungeon.Level, files run.Source, repoName string) (*Game, erro
 		pauseMenu: pauseMenu(),
 		src:       src,
 		pixel:     pixel,
+		sfx:       newSounds(),
 	}
 	g.setScale(1)
 	return g, nil
@@ -145,12 +148,19 @@ func (g *Game) Update() error {
 		case 2:
 			g.newRun()
 		case 3:
-			g.titleMenu.cur, g.scene = 0, sceneTitle
+			g.sfx.muted = !g.sfx.muted
+			g.pauseMenu.items[3].label = soundLabel(g.sfx.muted)
 		case 4:
+			g.titleMenu.cur, g.scene = 0, sceneTitle
+		case 5:
 			return ebiten.Termination
 		}
 	case scenePlay:
+		before := g.snap()
 		g.updatePlay()
+		if g.scene == scenePlay {
+			g.playSounds(before)
+		}
 	}
 	return nil
 }
