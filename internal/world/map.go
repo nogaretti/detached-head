@@ -11,6 +11,7 @@ const (
 	Void Tile = iota
 	Floor
 	Wall
+	Portal
 )
 
 type Pos struct{ X, Y int }
@@ -45,7 +46,32 @@ func (m *Map) Set(p Pos, t Tile) {
 }
 
 func (m *Map) Walkable(p Pos) bool {
-	return m.At(p) == Floor
+	t := m.At(p)
+	return t == Floor || t == Portal
+}
+
+// Nearest acha o tile andável mais perto de p, procurando em anéis até o raio maxR.
+func (m *Map) Nearest(p Pos, maxR int) (Pos, bool) {
+	for r := 0; r <= maxR; r++ {
+		for dy := -r; dy <= r; dy++ {
+			for dx := -r; dx <= r; dx++ {
+				if max(abs(dx), abs(dy)) != r {
+					continue
+				}
+				if q := p.Add(Pos{dx, dy}); m.Walkable(q) {
+					return q, true
+				}
+			}
+		}
+	}
+	return p, false
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // Parse lê um mapa em ASCII: '#' parede, '.' chão, '@' jogador, espaço é vazio.

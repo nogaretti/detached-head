@@ -52,3 +52,19 @@ func TestMove(t *testing.T) {
 		t.Errorf("turno = %d, esperava 2", w.Turn)
 	}
 }
+
+func TestNearest(t *testing.T) {
+	m, _, _ := Parse(`
+#######
+#.@...#
+#######`)
+	if p, ok := m.Nearest(Pos{1, 1}, 3); !ok || p != (Pos{1, 1}) {
+		t.Errorf("ja era andavel, veio %v", p)
+	}
+	if p, ok := m.Nearest(Pos{3, 0}, 3); !ok || p.Y != 1 {
+		t.Errorf("devia achar o chao logo abaixo, veio %v", p)
+	}
+	if _, ok := m.Nearest(Pos{30, 30}, 2); ok {
+		t.Error("longe demais, nao devia achar")
+	}
+}
