@@ -26,7 +26,7 @@ func (g *Game) drawDeath(dst *ebiten.Image) {
 		{fmt.Sprintf("voce chegou ate a era %d de %d", r.Era, len(r.Levels)-1), colHUDAccent},
 		{g.stats(), colHUD},
 		{"", nil},
-		{"r tentar de novo · q sair", colHUD},
+		{"r tentar de novo · esc menu", colHUD},
 	})
 }
 
@@ -57,7 +57,7 @@ func (g *Game) drawEnding(dst *ebiten.Image) {
 		{"o bug que corrompeu esse historico sempre foi voce.", colGlitch},
 		{"", nil},
 		{g.stats(), colHUD},
-		{"r jogar de novo · q sair", colHUD},
+		{"r jogar de novo · esc menu", colHUD},
 	})
 }
 

@@ -33,17 +33,18 @@ func main() {
 		log.Fatal(err)
 	}
 
-	g, err := game.New(levels)
+	name := "demo"
+	if !*demo {
+		abs, _ := filepath.Abs(repo)
+		name = filepath.Base(abs)
+	}
+
+	g, err := game.New(levels, name)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	title := "Detached HEAD"
-	if !*demo {
-		abs, _ := filepath.Abs(repo)
-		title += " — " + filepath.Base(abs)
-	}
-	ebiten.SetWindowTitle(title)
+	ebiten.SetWindowTitle("Detached HEAD — " + name)
 	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 

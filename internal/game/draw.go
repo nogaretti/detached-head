@@ -19,7 +19,7 @@ const hudRows = 3
 
 var glitchGlyphs = []rune("▓▒░#%&$@")
 
-func (g *Game) Draw(screen *ebiten.Image) {
+func (g *Game) drawPlay(screen *ebiten.Image) {
 	screen.Fill(colBackground)
 
 	sw, sh := screen.Bounds().Dx(), screen.Bounds().Dy()

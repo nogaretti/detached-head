@@ -21,8 +21,14 @@ const (
 )
 
 type Game struct {
-	levels []dungeon.Level
-	run    *run.Run
+	levels   []dungeon.Level
+	repoName string
+	run      *run.Run
+
+	scene     scene
+	helpBack  scene // pra onde o "como jogar" volta
+	titleMenu menu
+	pauseMenu menu
 
 	tick       int
 	flash      int // frames restantes do efeito de viagem
@@ -35,7 +41,7 @@ type Game struct {
 	pixel        *ebiten.Image
 }
 
-func New(levels []dungeon.Level) (*Game, error) {
+func New(levels []dungeon.Level, repoName string) (*Game, error) {
 	if len(levels) == 0 {
 		return nil, errors.New("nenhuma era pra jogar")
 	}
@@ -47,7 +53,14 @@ func New(levels []dungeon.Level) (*Game, error) {
 	pixel := ebiten.NewImage(1, 1)
 	pixel.Fill(color.White)
 
-	g := &Game{levels: levels, run: run.New(levels), src: src, pixel: pixel}
+	g := &Game{
+		levels:    levels,
+		repoName:  repoName,
+		titleMenu: titleMenu(),
+		pauseMenu: pauseMenu(),
+		src:       src,
+		pixel:     pixel,
+	}
 	g.setScale(1)
 	return g, nil
 }
@@ -63,24 +76,68 @@ func (g *Game) setScale(s float64) {
 	g.cellH = math.Ceil(fontSize * 1.25 * s)
 }
 
+func (g *Game) newRun() {
+	g.run = run.New(g.levels)
+	g.flash = flashFrames
+	g.overFrames = 0
+	g.scene = scenePlay
+}
+
 func (g *Game) Update() error {
 	g.tick++
 	if g.flash > 0 {
 		g.flash--
 	}
 
-	if inpututil.IsKeyJustPressed(ebiten.KeyQ) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		return ebiten.Termination
+	switch g.scene {
+	case sceneTitle:
+		switch g.titleMenu.update() {
+		case 0:
+			g.newRun()
+		case 1:
+			g.helpBack, g.scene = sceneTitle, sceneHelp
+		case 2:
+			return ebiten.Termination
+		}
+	case sceneHelp:
+		if backPressed() || confirmPressed() {
+			g.scene = g.helpBack
+		}
+	case scenePause:
+		if backPressed() {
+			g.scene = scenePlay
+			return nil
+		}
+		switch g.pauseMenu.update() {
+		case 0:
+			g.scene = scenePlay
+		case 1:
+			g.helpBack, g.scene = scenePause, sceneHelp
+		case 2:
+			g.newRun()
+		case 3:
+			g.titleMenu.cur, g.scene = 0, sceneTitle
+		case 4:
+			return ebiten.Termination
+		}
+	case scenePlay:
+		g.updatePlay()
+	}
+	return nil
+}
+
+func (g *Game) updatePlay() {
+	if backPressed() {
+		g.pauseMenu.cur, g.scene = 0, scenePause
+		return
 	}
 
 	if g.run.Over() {
 		g.overFrames++
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
-			g.run = run.New(g.levels)
-			g.flash = flashFrames
-			g.overFrames = 0
+			g.newRun()
 		}
-		return nil
+		return
 	}
 
 	switch {
@@ -99,12 +156,25 @@ func (g *Game) Update() error {
 			}
 		}
 	}
-	return nil
 }
 
 func (g *Game) travel(dir int) {
 	if g.run.Travel(dir) {
 		g.flash = flashFrames
+	}
+}
+
+func (g *Game) Draw(screen *ebiten.Image) {
+	switch g.scene {
+	case sceneTitle:
+		g.drawTitle(screen)
+	case sceneHelp:
+		g.drawHelp(screen)
+	case scenePlay:
+		g.drawPlay(screen)
+	case scenePause:
+		g.drawPlay(screen)
+		g.drawPause(screen)
 	}
 }
 
