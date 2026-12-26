@@ -39,6 +39,9 @@ type Game struct {
 	hintLeft  int
 	hintsSeen map[string]bool
 
+	showMap bool
+	mm      minimapCache
+
 	src          *text.GoTextFaceSource
 	face         *text.GoTextFace
 	scale        float64
@@ -137,6 +140,17 @@ func (g *Game) Update() error {
 func (g *Game) updatePlay() {
 	g.playFrames++
 	g.updateHints()
+
+	if g.showMap {
+		if inpututil.IsKeyJustPressed(ebiten.KeyM) || backPressed() {
+			g.showMap = false
+		}
+		return
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyM) {
+		g.showMap = true
+		return
+	}
 	if backPressed() {
 		g.pauseMenu.cur, g.scene = 0, scenePause
 		return

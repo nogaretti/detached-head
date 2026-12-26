@@ -113,7 +113,7 @@ var helpText = []textLine{
 	{"", nil},
 	{"CONTROLES", colOrigin},
 	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar ataca", colHUD},
-	{"espaco espera · esc pausa", colHUD},
+	{"espaco espera · m mapa · esc pausa", colHUD},
 }
 
 func (g *Game) drawHelp(dst *ebiten.Image) {

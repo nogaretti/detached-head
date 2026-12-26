@@ -66,6 +66,10 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 	if g.flash > 0 {
 		g.tint(screen, colGlitch, float32(g.flash)/flashFrames*0.25)
 	}
+	if g.showMap {
+		g.drawMinimap(screen)
+		return
+	}
 	if !g.run.Over() {
 		g.drawObjective(screen)
 		g.drawHint(screen, rows)
@@ -249,14 +253,7 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	if r.InReflog() {
 		put("REFLOG   ", colPortal)
 	} else if era := r.Level().Era; era.Hash != "" {
-		tag := fmt.Sprintf("era %d/%d", r.Era, len(r.Levels)-1)
-		switch r.Era {
-		case len(r.Levels) - 1:
-			tag = "HEAD"
-		case 0:
-			tag = "GENESE"
-		}
-		put(fmt.Sprintf("%s  %s  %s   ", tag, era.Hash[:7], era.When.Format("2006-01-02")), colHUDAccent)
+		put(fmt.Sprintf("%s  %s  %s   ", g.eraTag(), era.Hash[:7], era.When.Format("2006-01-02")), colHUDAccent)
 	}
 
 	hpColor := colHP
@@ -275,7 +272,7 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	// a ajuda encolhe conforme o espaço que sobra na linha
 	right := float64(dst.Bounds().Dx()) - pad
 	for _, help := range []string{
-		fmt.Sprintf("turno %d · hjkl andar · espaco esperar · , passado · . futuro", r.World.Turn),
+		fmt.Sprintf("turno %d · hjkl andar · , passado · . futuro · m mapa", r.World.Turn),
 		fmt.Sprintf("turno %d · , passado · . futuro", r.World.Turn),
 		fmt.Sprintf("turno %d", r.World.Turn),
 	} {
@@ -284,6 +281,17 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 			break
 		}
 	}
+}
+
+func (g *Game) eraTag() string {
+	r := g.run
+	switch r.Era {
+	case len(r.Levels) - 1:
+		return "HEAD"
+	case 0:
+		return "GENESE"
+	}
+	return fmt.Sprintf("era %d/%d", r.Era, len(r.Levels)-1)
 }
 
 func lastN(s []string, n int) []string {
