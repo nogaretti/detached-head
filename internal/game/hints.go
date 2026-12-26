@@ -1,6 +1,8 @@
 package game
 
 import (
+	"math"
+
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/nogaretti/detached-head/internal/puzzle"
@@ -173,15 +175,19 @@ func (g *Game) drawHint(dst *ebiten.Image, bottomRow int) {
 	sw := float64(dst.Bounds().Dx())
 	pad := g.cellW
 	h := float64(len(g.hint.lines)) * g.cellH
-	x := (sw - w) / 2
+	// quem dá as dicas é o ORIG, com a carinha do lado do texto
+	face := math.Floor(max(h, g.cellH*2) / 16)
+	faceW := 16*face + pad
+	x := (sw-w-faceW)/2 + faceW
 	y := float64(bottomRow)*g.cellH - h - g.cellH*2.5 // acima do aviso da escada
 
 	// some devagar no final
 	alpha := float32(min(1, float64(g.hintLeft)/40))
 	if alpha < 1 {
-		g.box(dst, x-pad, y-g.cellH*0.3, w+pad*2, h+g.cellH*0.6, colBackground, 0.9*alpha)
+		g.box(dst, x-pad-faceW, y-g.cellH*0.3, w+pad*2+faceW, h+g.cellH*0.6, colBackground, 0.9*alpha)
 	} else {
-		g.panel(dst, x-pad, y-g.cellH*0.3, w+pad*2, h+g.cellH*0.6, colPortal)
+		g.panel(dst, x-pad-faceW, y-g.cellH*0.3, w+pad*2+faceW, h+g.cellH*0.6, hex(0xc58fdb))
+		g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], x-faceW, y+(h-16*face)/2, face, nil)
 	}
 	for _, l := range g.hint.lines {
 		g.print(dst, x, y, l, colHUDAccent)
