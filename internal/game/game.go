@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"errors"
+	"image/color"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -11,45 +12,42 @@ import (
 	"golang.org/x/image/font/gofont/gomono"
 
 	"github.com/nogaretti/detached-head/internal/dungeon"
-	"github.com/nogaretti/detached-head/internal/world"
+	"github.com/nogaretti/detached-head/internal/run"
 )
 
-const fontSize = 18
+const (
+	fontSize    = 18
+	flashFrames = 30
+)
 
 type Game struct {
-	levels []dungeon.Level
-	era    int
-	world  *world.World
+	run *run.Run
+
+	tick  int
+	flash int // frames restantes do efeito de viagem
 
 	src          *text.GoTextFaceSource
 	face         *text.GoTextFace
 	scale        float64
 	cellW, cellH float64
+	pixel        *ebiten.Image
 }
 
-// New começa o jogo na era indicada (normalmente a última, o HEAD).
-func New(levels []dungeon.Level, era int) (*Game, error) {
-	if era < 0 || era >= len(levels) {
-		return nil, errors.New("era invalida")
+func New(levels []dungeon.Level) (*Game, error) {
+	if len(levels) == 0 {
+		return nil, errors.New("nenhuma era pra jogar")
 	}
 	src, err := text.NewGoTextFaceSource(bytes.NewReader(gomono.TTF))
 	if err != nil {
 		return nil, err
 	}
 
-	l := levels[era]
-	g := &Game{
-		levels: levels,
-		era:    era,
-		world:  &world.World{Map: l.Map, Player: l.Start},
-		src:    src,
-	}
+	pixel := ebiten.NewImage(1, 1)
+	pixel.Fill(color.White)
+
+	g := &Game{run: run.New(levels), src: src, pixel: pixel}
 	g.setScale(1)
 	return g, nil
-}
-
-func (g *Game) level() *dungeon.Level {
-	return &g.levels[g.era]
 }
 
 // recria a fonte quando a escala do monitor muda, senão o texto fica borrado
@@ -64,13 +62,36 @@ func (g *Game) setScale(s float64) {
 }
 
 func (g *Game) Update() error {
+	g.tick++
+	if g.flash > 0 {
+		g.flash--
+	}
+
 	if inpututil.IsKeyJustPressed(ebiten.KeyQ) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		return ebiten.Termination
 	}
-	if d, ok := readMove(); ok {
-		g.world.Move(d)
+
+	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyComma):
+		g.travel(-1)
+	case inpututil.IsKeyJustPressed(ebiten.KeyPeriod):
+		g.travel(1)
+	default:
+		if d, ok := readMove(); ok {
+			wasReflog := g.run.InReflog()
+			g.run.Move(d)
+			if wasReflog && !g.run.InReflog() {
+				g.flash = flashFrames
+			}
+		}
 	}
 	return nil
+}
+
+func (g *Game) travel(dir int) {
+	if g.run.Travel(dir) {
+		g.flash = flashFrames
+	}
 }
 
 func (g *Game) Layout(w, h int) (int, int) {

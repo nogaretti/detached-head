@@ -33,7 +33,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	g, err := game.New(levels, len(levels)-1)
+	g, err := game.New(levels)
 	if err != nil {
 		log.Fatal(err)
 	}

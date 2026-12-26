@@ -15,4 +15,11 @@ var (
 	colDirLabel   = hex(0xc58fdb)
 	colHUD        = hex(0x8a90a8)
 	colHUDAccent  = hex(0xe8e9f0)
+
+	colGlitch      = hex(0x4de1c1)
+	colPortal      = hex(0x4de1c1)
+	colPortalDim   = hex(0x2a7f6e)
+	colReflogFloor = hex(0x2a2338)
+	colReflogWall  = hex(0x4a3563)
+	colEcho        = hex(0x6b5a85)
 )
