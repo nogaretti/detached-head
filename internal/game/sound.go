@@ -26,6 +26,7 @@ const (
 	sfxEncounter
 	sfxPush
 	sfxSolve
+	sfxBlip
 )
 
 type wave int
@@ -114,6 +115,7 @@ func newSounds() *sounds {
 	add(sfxEncounter, seq(tone(220, 220, 0.07, square, 0.25), tone(0, 0, 0.03, square, 0), tone(220, 330, 0.12, square, 0.25)))
 	add(sfxPush, seq(tone(0, 0, 0.03, noise, 0.25), tone(110, 70, 0.07, square, 0.2)))
 	add(sfxSolve, seq(arpeggio([]float64{523, 659, 784}, 0.07, square, 0.22), tone(1047, 1047, 0.25, triangle, 0.35)))
+	add(sfxBlip, tone(880, 880, 0.018, square, 0.06))
 	return s
 }
 

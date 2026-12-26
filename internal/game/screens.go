@@ -34,29 +34,36 @@ func (g *Game) drawDeath(dst *ebiten.Image) {
 
 func (g *Game) drawEnding(dst *ebiten.Image) {
 	r := g.run
+	if !g.outroDone {
+		g.drawScreen(dst, 0.7, 1000, []textLine{{"git blame aponta pra você.", colMonster}}, g.art.Glitch, colGlitch)
+		return
+	}
 	first := r.Levels[0].Era
 	short := first.Hash
 	if len(short) > 7 {
 		short = short[:7]
 	}
+	origin := textLine{fmt.Sprintf("commit inicial  %s  %q", short, first.Message), colOrigin}
 
-	cracks := []string{"você quase não tocou no passado.", "mas alguém precisava ter escrito o primeiro bug."}
-	if r.Paradox > 1 {
-		cracks = []string{fmt.Sprintf("%d paradoxos.", r.Paradox), "cada viagem deixou uma rachadura no tempo."}
+	if r.Paradox <= 1 {
+		g.drawScreen(dst, 0.9, 30, []textLine{
+			{"HEAD REATADO", colPortal},
+			{"", nil},
+			origin,
+			{"você chegou na origem sem deixar rastro no passado.", colHUDAccent},
+			{"sem paradoxo, sem corrupção. o loop quebrou.", colHUDAccent},
+			{"", nil},
+			{g.stats(), colHUD},
+			{"r jogar de novo · esc menu", colHUD},
+		}, g.art.Orig[(g.tick/20)%2], colPortal)
+		return
 	}
-
-	g.drawScreen(dst, 0.9, 50, []textLine{
-		{fmt.Sprintf("commit inicial  %s  %q", short, first.Message), colOrigin},
+	g.drawScreen(dst, 0.9, 30, []textLine{
+		{"O LOOP CONTINUA", colGlitch},
 		{"", nil},
-		{"você encontrou a origem do repositório.", colHUDAccent},
-		{"e nela, o primeiro bug.", colHUDAccent},
-		{"", nil},
-		{"git blame aponta pra você.", colMonster},
-		{"", nil},
-		{cracks[0], colHUD},
-		{cracks[1], colHUD},
-		{"os glitches que você caçou nasceram das suas viagens.", colHUD},
-		{"o bug que corrompeu esse histórico sempre foi você.", colGlitch},
+		origin,
+		{fmt.Sprintf("%d paradoxos. o pager vai tocar de novo às 03:12.", r.Paradox), colHUDAccent},
+		{"quem poupa os bugs do passado (git stash) não deixa rastro.", colHUD},
 		{"", nil},
 		{g.stats(), colHUD},
 		{"r jogar de novo · esc menu", colHUD},

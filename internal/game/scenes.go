@@ -15,6 +15,7 @@ const (
 	sceneHelp
 	scenePlay
 	scenePause
+	sceneCut
 )
 
 var logo = []string{

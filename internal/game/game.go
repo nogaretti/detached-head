@@ -72,6 +72,9 @@ type Game struct {
 	cardEra  int
 	cardLeft int
 
+	cut       *cutscene
+	outroDone bool
+
 	sfx *sounds
 
 	face         *text.GoXFace
@@ -127,6 +130,7 @@ func (g *Game) newRun() {
 	g.cardEra, g.cardLeft = g.run.Era, cardFrames
 	g.pl = mover{at: g.run.World.Player, m: g.run.World.Map}
 	g.parts = nil
+	g.outroDone = false
 	g.scene = scenePlay
 }
 
@@ -149,7 +153,7 @@ func (g *Game) Update() error {
 	case sceneTitle:
 		switch g.titleMenu.update() {
 		case "novo":
-			g.newRun()
+			g.play(g.introScene())
 		case "ajuda":
 			g.helpBack, g.scene = sceneTitle, sceneHelp
 		case "sair":
@@ -184,6 +188,8 @@ func (g *Game) Update() error {
 		case "sair":
 			return ebiten.Termination
 		}
+	case sceneCut:
+		g.updateCut()
 	case scenePlay:
 		before := g.snap()
 		g.updatePlay()
@@ -227,6 +233,10 @@ func (g *Game) updatePlay() {
 
 	if g.run.Over() {
 		g.overFrames++
+		if g.run.Won && !g.outroDone && g.overFrames > 100 {
+			g.play(g.outroScene())
+			return
+		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
 			g.newRun()
 		}
@@ -308,6 +318,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.drawHelp(screen)
 	case scenePlay:
 		g.drawPlay(screen)
+	case sceneCut:
+		g.drawCut(screen)
 	case scenePause:
 		g.drawPlay(screen)
 		g.drawPause(screen)
