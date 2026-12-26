@@ -22,4 +22,9 @@ var (
 	colReflogFloor = hex(0x2a2338)
 	colReflogWall  = hex(0x4a3563)
 	colEcho        = hex(0x6b5a85)
+	colCorrupt     = hex(0x1f6b5e)
+
+	colHP          = hex(0x8fd18f)
+	colMonster     = hex(0xe5636f)
+	colMonsterHurt = hex(0x9c4750)
 )

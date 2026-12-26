@@ -24,8 +24,11 @@ const (
 
 // pressed é true no frame em que a tecla desce e depois repete enquanto ela fica segurada
 func pressed(k ebiten.Key) bool {
+	if inpututil.IsKeyJustPressed(k) {
+		return true
+	}
 	d := inpututil.KeyPressDuration(k)
-	return d == 1 || (d > repeatDelay && (d-repeatDelay)%repeatEvery == 0)
+	return d > repeatDelay && (d-repeatDelay)%repeatEvery == 0
 }
 
 func readMove() (world.Pos, bool) {

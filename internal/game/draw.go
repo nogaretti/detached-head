@@ -30,14 +30,21 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	p := w.Player
 	view := dungeon.Rect{X: p.X - cols/2, Y: p.Y - rows/2, W: cols, H: rows}
 	overlay := g.overlay(view)
+	for _, m := range g.run.Monsters() {
+		overlay[m.Pos] = g.monsterCell(m)
+	}
 
 	// intensidade do glitch: começa forte logo depois da viagem e some
 	glitch := float64(g.flash) / flashFrames * 0.5
+	corruption := g.run.Corruption()
 
 	for y := range rows {
 		for x := range cols {
 			mp := world.Pos{X: view.X + x, Y: view.Y + y}
 			ch, c := g.tileGlyph(w.Map.At(mp))
+			if corruption > 0 && w.Map.At(mp) == world.Floor && corrupted(mp, g.tick, corruption) {
+				ch, c = '▒', colCorrupt
+			}
 			if o, ok := overlay[mp]; ok {
 				ch, c = o.ch, o.color
 			}
@@ -57,6 +64,52 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.tint(screen, colGlitch, float32(g.flash)/flashFrames*0.25)
 	}
 	g.drawHUD(screen, rows)
+	if g.run.Dead {
+		g.drawDeath(screen)
+	}
+}
+
+// chão corrompido pisca devagar; quanto mais paradoxo, mais tile corrompido
+func corrupted(p world.Pos, tick, n int) bool {
+	h := uint32(p.X)*73856093 ^ uint32(p.Y)*19349663 ^ uint32(tick/12)*83492791
+	return h%1000 < uint32(min(n*6, 120))
+}
+
+func (g *Game) monsterCell(m *run.Monster) cell {
+	if m.Glitch {
+		if (g.tick/6)%2 == 0 {
+			return cell{m.Glyph, colGlitch}
+		}
+		return cell{m.Glyph, colCorrupt}
+	}
+	if m.HP*2 < m.MaxHP {
+		return cell{m.Glyph, colMonsterHurt}
+	}
+	return cell{m.Glyph, colMonster}
+}
+
+func (g *Game) drawDeath(dst *ebiten.Image) {
+	g.tint(dst, colBackground, 0.85)
+	r := g.run
+	lines := []struct {
+		s string
+		c color.Color
+	}{
+		{"Segmentation fault (core dumped)", colMonster},
+		{"", nil},
+		{fmt.Sprintf("voce chegou ate a era %d de %d", r.Era, len(r.Levels)-1), colHUDAccent},
+		{fmt.Sprintf("%d bugs eliminados · %d paradoxos · %d turnos", r.Kills, r.Paradox, r.World.Turn), colHUD},
+		{"", nil},
+		{"r tentar de novo · q sair", colHUD},
+	}
+	sw, sh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
+	y := sh/2 - float64(len(lines))*g.cellH/2
+	for _, l := range lines {
+		if l.s != "" {
+			g.print(dst, (sw-text.Advance(l.s, g.face))/2, y, l.s, l.c)
+		}
+		y += g.cellH
+	}
 }
 
 type cell struct {
@@ -206,15 +259,23 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 		put(fmt.Sprintf("%s  %s  %s   ", tag, era.Hash[:7], era.When.Format("2006-01-02")), colHUDAccent)
 	}
 
+	hpColor := colHP
+	if r.HP*3 < run.MaxHP {
+		hpColor = colMonster
+	}
+	put(fmt.Sprintf("♥ %d/%d   ", r.HP, run.MaxHP), hpColor)
 	put("tempo ", colHUD)
 	put(strings.Repeat("●", r.Charges), colPortal)
 	put(strings.Repeat("○", run.MaxCharges-r.Charges)+"   ", colHUD)
+	if r.Paradox > 0 {
+		put(fmt.Sprintf("paradoxos %d   ", r.Paradox), colGlitch)
+	}
 	put(g.whereAmI(), colHUD)
 
 	// a ajuda encolhe conforme o espaço que sobra na linha
 	right := float64(dst.Bounds().Dx()) - pad
 	for _, help := range []string{
-		fmt.Sprintf("turno %d · hjkl andar · , passado · . futuro · q sair", r.World.Turn),
+		fmt.Sprintf("turno %d · hjkl andar · espaco esperar · , passado · . futuro", r.World.Turn),
 		fmt.Sprintf("turno %d · , passado · . futuro", r.World.Turn),
 		fmt.Sprintf("turno %d", r.World.Turn),
 	} {

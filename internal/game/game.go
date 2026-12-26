@@ -21,7 +21,8 @@ const (
 )
 
 type Game struct {
-	run *run.Run
+	levels []dungeon.Level
+	run    *run.Run
 
 	tick  int
 	flash int // frames restantes do efeito de viagem
@@ -45,7 +46,7 @@ func New(levels []dungeon.Level) (*Game, error) {
 	pixel := ebiten.NewImage(1, 1)
 	pixel.Fill(color.White)
 
-	g := &Game{run: run.New(levels), src: src, pixel: pixel}
+	g := &Game{levels: levels, run: run.New(levels), src: src, pixel: pixel}
 	g.setScale(1)
 	return g, nil
 }
@@ -71,7 +72,17 @@ func (g *Game) Update() error {
 		return ebiten.Termination
 	}
 
+	if g.run.Dead {
+		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+			g.run = run.New(g.levels)
+			g.flash = flashFrames
+		}
+		return nil
+	}
+
 	switch {
+	case pressed(ebiten.KeySpace):
+		g.run.Wait()
 	case inpututil.IsKeyJustPressed(ebiten.KeyComma):
 		g.travel(-1)
 	case inpututil.IsKeyJustPressed(ebiten.KeyPeriod):
