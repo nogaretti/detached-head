@@ -158,8 +158,11 @@ func (g *Game) drawHint(dst *ebiten.Image, bottomRow int) {
 
 	// some devagar no final
 	alpha := float32(min(1, float64(g.hintLeft)/40))
-	g.box(dst, x-pad, y-g.cellH*0.3, w+pad*2, h+g.cellH*0.6, colPortal, 0.9*alpha)
-	g.box(dst, x-pad+2, y-g.cellH*0.3+2, w+pad*2-4, h+g.cellH*0.6-4, colBackground, 0.96*alpha)
+	if alpha < 1 {
+		g.box(dst, x-pad, y-g.cellH*0.3, w+pad*2, h+g.cellH*0.6, colBackground, 0.9*alpha)
+	} else {
+		g.panel(dst, x-pad, y-g.cellH*0.3, w+pad*2, h+g.cellH*0.6, colPortal)
+	}
 	for _, l := range g.hint.lines {
 		g.print(dst, x, y, l, colHUDAccent)
 		y += g.cellH

@@ -5,7 +5,6 @@ import (
 	"image/color"
 	"math"
 	"path"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -133,8 +132,11 @@ func (g *Game) tint(dst *ebiten.Image, c color.RGBA, alpha float32) {
 
 func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	r := g.run
-	pad := g.cellW
-	line := func(i int) float64 { return float64(row+i) * g.cellH }
+	sw := float64(dst.Bounds().Dx())
+	top := float64(row) * g.cellH
+	g.panel(dst, 0, top, sw, float64(dst.Bounds().Dy())-top, colPortal)
+	pad := g.cellW * 1.5
+	y := top + g.ui*3
 
 	// as duas últimas mensagens, a mais nova mais forte
 	for i, msg := range lastN(r.Log, 2) {
@@ -142,64 +144,73 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 		if i == 1 || len(r.Log) == 1 {
 			c = colHUDAccent
 		}
-		g.print(dst, pad, line(i), msg, c)
+		g.print(dst, pad, y, fit(g, msg, sw-2*pad), c)
+		y += g.cellH
 	}
 
-	y := line(2)
 	x := pad
-	put := func(s string, c color.Color) {
-		g.print(dst, x, y, s, c)
-		x += g.adv(s)
+	gap := g.cellW * 1.5
+	chip := func(label string, bg, fg color.RGBA) {
+		w := g.adv(label) + g.cellW
+		g.box(dst, x, y, w, g.cellH, bg, 1)
+		g.print(dst, x+g.cellW/2, y, label, fg)
+		x += w + gap
 	}
 
 	if r.InReflog() {
-		put("REFLOG   ", colPortal)
+		chip("REFLOG", hex(0x3a2a4f), colDirLabel)
 	} else if era := r.Levels[r.Era].Era; era.Hash != "" {
-		put(fmt.Sprintf("%s  %s   ", g.eraTag(), era.Hash[:7]), colHUDAccent)
+		chip(g.eraTag()+" "+era.Hash[:7], colPanelLight, colHUDAccent)
 	}
 
+	x += g.icon(dst, g.art.Heart, x, y) + g.ui*2
 	hpColor := colHP
 	if r.HP*3 < r.MaxHP() {
 		hpColor = colMonster
 	}
-	put(fmt.Sprintf("♥ %d/%d   ", r.HP, r.MaxHP()), hpColor)
-	put(r.Rank()+"   ", colLabel)
-	if r.Era > 0 && !r.InReflog() {
-		if r.HasKey() {
-			put("hash ¤ ok   ", colOrigin)
-		} else {
-			put("hash ? ", colHUD)
-			n := len(r.Changed())
-			label := fmt.Sprintf("(%d modificados)   ", n)
-			if n == 1 {
-				label = "(1 modificado)   "
-			}
-			put(label, colModified)
+	barW := g.cellW * 8
+	g.meter(dst, x, y, barW, r.HP, r.MaxHP(), hpColor)
+	x += barW + g.ui*2
+	hp := fmt.Sprintf("%d/%d", r.HP, r.MaxHP())
+	g.print(dst, x, y, hp, hpColor)
+	x += g.adv(hp) + gap
+
+	for i := range r.MaxFoco() {
+		img := g.art.FocoEmpty
+		if i < r.Foco {
+			img = g.art.Foco
 		}
+		x += g.icon(dst, img, x, y)
+	}
+	x += gap
+
+	chip(r.Rank(), hex(0x1b2438), colLabel)
+
+	if r.Era > 0 && !r.InReflog() {
+		var tint *[4]float32
+		label, c := "ok", colOrigin
+		if !r.HasKey() {
+			tint = &[4]float32{0.35, 0.35, 0.4, 1}
+			label, c = fmt.Sprintf("%d suspeitos", len(r.Changed())), colModified
+			if len(r.Changed()) == 1 {
+				label = "1 suspeito"
+			}
+		}
+		s := g.cellH / 16
+		g.drawSprite(dst, g.art.Hash, x, y, s, tint)
+		x += g.cellH + g.ui
+		g.print(dst, x, y, label, c)
+		x += g.adv(label) + gap
 	}
 	if r.Paradox > 0 {
-		put(fmt.Sprintf("paradoxos %d   ", r.Paradox), colGlitch)
+		x += g.iconBig(dst, g.art.Glitch, x, y) + g.ui
+		n := fmt.Sprint(r.Paradox)
+		g.print(dst, x, y, n, colGlitch)
+		x += g.adv(n) + gap
 	}
-	// o "onde você tá" usa o que sobrar da linha
-	where := g.whereAmI()
-	room := float64(dst.Bounds().Dx()) - x - pad
-	for len(where) > 3 && g.adv(where) > room {
-		where = string([]rune(where)[:len([]rune(where))-2]) + "…"
-		where = strings.TrimSuffix(strings.TrimSuffix(where, "……"), "…") + "…"
-	}
-	put(where, colHUD)
 
-	// a ajuda encolhe conforme o espaço que sobra na linha
-	right := float64(dst.Bounds().Dx()) - pad
-	for _, help := range []string{
-		fmt.Sprintf("turno %d · t ir pro objetivo · z descansar · , passado · m mapa", r.World.Turn),
-		fmt.Sprintf("turno %d · , passado · . futuro", r.World.Turn),
-		fmt.Sprintf("turno %d", r.World.Turn),
-	} {
-		if w := g.adv(help); x+pad+w <= right {
-			g.print(dst, right-w, y, help, colHUD)
-			break
-		}
+	if room := sw - x - pad; room > g.cellW*4 {
+		g.print(dst, x, y, fit(g, g.whereAmI(), room), colHUD)
 	}
 }
 
@@ -254,16 +265,18 @@ func (g *Game) drawStairsPrompt(dst *ebiten.Image, bottomRow int) {
 		if r == nil {
 			return
 		}
-		s = "[enter] entrar em " + path.Base(r.Path)
+		s = "entrar em " + path.Base(r.Path)
 	case world.StairsUp:
-		s = "[enter] sair do arquivo"
+		s = "sair do arquivo"
 	default:
 		return
 	}
-	w := g.adv(s)
+	keyW := g.adv("ENTER") + 4*g.ui
+	w := keyW + g.cellW + g.adv(s)
 	x := (float64(dst.Bounds().Dx()) - w) / 2
-	y := float64(bottomRow-1) * g.cellH
-	g.box(dst, x-g.cellW, y-g.cellH*0.15, w+g.cellW*2, g.cellH*1.3, colBackground, 0.9)
+	y := float64(bottomRow-2) * g.cellH
+	g.panel(dst, x-g.cellW, y-g.ui*3, w+g.cellW*2, g.cellH+g.ui*6, colStairs)
+	x += g.keycap(dst, x, y, "ENTER") + g.cellW
 	g.print(dst, x, y, s, colStairs)
 }
 

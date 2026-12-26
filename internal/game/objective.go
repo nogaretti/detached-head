@@ -36,6 +36,23 @@ func compass(dx, dy int) string {
 	return strings.Join(parts, " ")
 }
 
+// sprite do que a bússola tá apontando
+func (g *Game) targetSprite(sym rune) *ebiten.Image {
+	switch sym {
+	case '¤':
+		return g.art.Hash
+	case '◊':
+		return g.art.Origin
+	case 'Ω':
+		return g.art.Portal[0]
+	case '>':
+		return g.art.StairsDown
+	case '<':
+		return g.art.StairsUp
+	}
+	return g.art.Bug(g.run.File(), false)
+}
+
 func (g *Game) drawObjective(dst *ebiten.Image) {
 	o := g.run.Objective()
 	lines := []textLine{{strings.ToUpper(o.Goal), colOrigin}}
@@ -44,8 +61,7 @@ func (g *Game) drawObjective(dst *ebiten.Image) {
 	}
 	if o.HasTarget {
 		p := g.run.World.Player
-		dir := compass(o.Target.X-p.X, o.Target.Y-p.Y)
-		lines = append(lines, textLine{fmt.Sprintf("%c  %s", o.Symbol, dir), colPortal})
+		lines = append(lines, textLine{"   " + compass(o.Target.X-p.X, o.Target.Y-p.Y), colPortal})
 	}
 
 	pad := g.cellW
@@ -54,9 +70,13 @@ func (g *Game) drawObjective(dst *ebiten.Image) {
 		w = max(w, g.adv(l.s))
 	}
 	x, y := pad, g.cellH*0.5
-	g.box(dst, x-pad/2, y-g.cellH*0.2, w+pad, float64(len(lines))*g.cellH+g.cellH*0.4, colBackground, 0.94)
-	for _, l := range lines {
+	h := float64(len(lines))*g.cellH + g.ui*6
+	g.panel(dst, x-pad/2, y-g.ui*3, w+pad*1.5, h, colOrigin)
+	for i, l := range lines {
 		g.print(dst, x, y, l.s, l.c)
+		if o.HasTarget && i == len(lines)-1 {
+			g.iconBig(dst, g.targetSprite(o.Symbol), x, y)
+		}
 		y += g.cellH
 	}
 }
