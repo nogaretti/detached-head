@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -26,7 +27,7 @@ func (g *Game) drawDeath(dst *ebiten.Image) {
 		{g.stats(), colHUD},
 		{"", nil},
 		{"r tentar de novo · esc menu", colHUD},
-	})
+	}, g.art.Mirror, colMonster)
 }
 
 func (g *Game) drawEnding(dst *ebiten.Image) {
@@ -57,15 +58,28 @@ func (g *Game) drawEnding(dst *ebiten.Image) {
 		{"", nil},
 		{g.stats(), colHUD},
 		{"r jogar de novo · esc menu", colHUD},
-	})
+	}, g.art.Glitch, colGlitch)
 }
 
 // escurece a tela e mostra as linhas no centro, uma de cada vez (every = frames por linha)
-func (g *Game) drawScreen(dst *ebiten.Image, dark float32, every int, lines []textLine) {
+func (g *Game) drawScreen(dst *ebiten.Image, dark float32, every int, lines []textLine, hero *ebiten.Image, accent color.RGBA) {
 	g.tint(dst, colBackground, min(dark, float32(g.overFrames)/40*dark))
 
 	sw, sh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
-	y := sh/2 - float64(len(lines))*g.cellH/2
+	w := 0.0
+	for _, l := range lines {
+		w = max(w, g.adv(l.s))
+	}
+	w = min(sw-g.cellW*2, w+g.cellW*6)
+	h := float64(len(lines))*g.cellH + g.cellH*2
+	y := sh/2 - h/2 + g.cellH*2
+
+	// personagem grande em cima do painel
+	hs := math.Floor(g.cellH * 3 / 16)
+	g.drawSprite(dst, hero, (sw-16*hs)/2, y-16*hs-g.cellH*0.5+g.bob(0)*hs/g.zoom, hs, nil)
+	if g.overFrames > 10 {
+		g.panel(dst, (sw-w)/2, y-g.cellH, w, h, accent)
+	}
 	shown := g.overFrames / every
 	for i, l := range lines {
 		if i > shown {

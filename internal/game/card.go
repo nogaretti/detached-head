@@ -55,7 +55,11 @@ func (g *Game) drawCard(dst *ebiten.Image) {
 
 	sw, sh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
 	y := sh * 0.28
-	g.box(dst, 0, y-g.cellH*0.8, sw, g.cellH*6.2, colBackground, 0.95*alpha)
+	if alpha > 0.9 {
+		g.panel(dst, -g.ui, y-g.cellH*0.8, sw+2*g.ui, g.cellH*6.2, colOrigin)
+	} else {
+		g.box(dst, 0, y-g.cellH*0.8, sw, g.cellH*6.2, colBackground, 0.95*alpha)
+	}
 	fade := func(c ebitenColor) ebitenColor { return scaleAlpha(c, alpha) }
 
 	g.printScaled(dst, (sw-g.advScaled(title, 2))/2, y, title, fade(colOrigin), 2)

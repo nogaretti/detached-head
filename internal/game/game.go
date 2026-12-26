@@ -28,6 +28,7 @@ type Game struct {
 
 	scene     scene
 	helpBack  scene // pra onde o "como jogar" volta
+	helpPage  int
 	titleMenu menu
 	pauseMenu menu
 
@@ -144,8 +145,13 @@ func (g *Game) Update() error {
 			return ebiten.Termination
 		}
 	case sceneHelp:
-		if backPressed() || confirmPressed() {
-			g.scene = g.helpBack
+		switch {
+		case backPressed() || confirmPressed():
+			g.scene, g.helpPage = g.helpBack, 0
+		case pressed(ebiten.KeyArrowRight) || pressed(ebiten.KeyL) || pressed(ebiten.KeyD):
+			g.helpPage++
+		case (pressed(ebiten.KeyArrowLeft) || pressed(ebiten.KeyH) || pressed(ebiten.KeyA)) && g.helpPage > 0:
+			g.helpPage--
 		}
 	case scenePause:
 		if backPressed() {

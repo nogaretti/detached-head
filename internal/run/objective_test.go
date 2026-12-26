@@ -30,7 +30,7 @@ func TestObjetivoMudaComOEstado(t *testing.T) {
 	}
 
 	r.kill(r.monsterAt(r.Origin))
-	if o := r.Objective(); o.Steps[0] != "pise na origem ◊" {
+	if o := r.Objective(); o.Steps[0] != "pise no cristal da origem" {
 		t.Errorf("sem o reflexo: %q", o.Steps[0])
 	}
 }

@@ -40,41 +40,41 @@ var hints = []struct {
 	}}, func(g *Game) bool { return g.run.World.Turn >= 15 }},
 
 	{hint{"hotfix", []string{
-		"+ é um hotfix: pise nele pra recuperar vida.",
+		"o kit verde é um hotfix: pise nele pra recuperar vida.",
 	}}, func(g *Game) bool { return len(g.run.Hotfixes()) > 0 }},
 
 	{hint{"porta", []string{
-		"cada sala é um arquivo. o > no meio é a porta.",
+		"cada sala é um arquivo. o alçapão dourado no meio é a porta.",
 		"pise nele e aperte enter pra entrar no arquivo.",
 	}}, func(g *Game) bool { return g.nearTile(world.StairsDown, 4) && !g.run.InFile() }},
 
 	{hint{"dentro", []string{
 		"você tá DENTRO do arquivo. cada câmara é uma função do código.",
-		"o bug do arquivo mora na maior delas. a saída é o <.",
+		"o bug do arquivo mora na maior delas. a saída é o alçapão verde.",
 	}}, func(g *Game) bool { return g.run.InFile() }},
 
 	{hint{"bug", []string{
 		"um bug! esbarre nele pra atacar.",
-		"a letra é a extensão do arquivo: g = .go, maiúscula = arquivo grande.",
+		"a cor do besouro é a linguagem do arquivo. com chifres = arquivo grande.",
 	}}, func(g *Game) bool { return g.monsterNear(6, false) }},
 
 	{hint{"warning", []string{
-		"~ é um warning: fraco, mas ataca se você chegar perto.",
+		"o cone laranja é um warning: fraco, mas ataca se você chegar perto.",
 	}}, func(g *Game) bool { return g.monsterNear(6, true) }},
 
 	{hint{"reflog", []string{
 		"REFLOG: o lugar onde você tava não existia nessa era.",
-		"os textos no chão são arquivos apagados. ache o portal Ω.",
+		"os textos no chão são arquivos apagados. ache o portal.",
 	}}, func(g *Game) bool { return g.run.InReflog() }},
 
 	{hint{"paradoxo", []string{
 		"PARADOXO: você matou um bug no passado e o futuro mudou.",
-		"as eras seguintes vão ter glitches Ж e chão corrompido.",
+		"as eras seguintes vão ter glitches e chão corrompido.",
 	}}, func(g *Game) bool { return g.run.Paradox > 0 && g.run.Era > 0 }},
 
 	{hint{"gênese", []string{
 		"GÊNESE: o primeiro commit do repositório.",
-		"a origem ◊ tá dentro do maior arquivo. siga a bússola até o >.",
+		"a origem tá dentro do maior arquivo. siga a bússola até a porta.",
 	}}, func(g *Game) bool { return g.run.Era == 0 && !g.run.InReflog() }},
 
 	{hint{"vida", []string{

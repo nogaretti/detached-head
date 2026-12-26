@@ -20,12 +20,12 @@ func (r *Run) Objective() Objective {
 	case r.reflog != nil:
 		return Objective{
 			Goal:   "escape do reflog",
-			Steps:  []string{"ache o portal Ω", "aqui o tempo não corre: sem viagem"},
+			Steps:  []string{"ache o portal", "aqui o tempo não corre: sem viagem"},
 			Target: r.reflogExit, HasTarget: true, Symbol: 'Ω',
 		}
 
 	case r.OriginVisible():
-		step := "pise na origem ◊"
+		step := "pise no cristal da origem"
 		if r.mirrorAlive() {
 			step = "derrote o reflexo @ que guarda a origem"
 		}
@@ -39,7 +39,7 @@ func (r *Run) Objective() Objective {
 		if key, ok := r.KeyPos(); ok {
 			return Objective{
 				Goal:   "dentro de " + r.inside.file,
-				Steps:  []string{"o hash do commit anterior tá aqui! pegue o ¤"},
+				Steps:  []string{"o hash do commit anterior tá aqui! pegue a moeda"},
 				Target: key, HasTarget: true, Symbol: '¤',
 			}
 		}
@@ -70,7 +70,7 @@ func (r *Run) Objective() Objective {
 		door, _ := r.OriginDoor()
 		return Objective{
 			Goal:   "você chegou na gênese",
-			Steps:  []string{"a origem tá dentro de " + r.OriginFile, "pise no > e aperte enter"},
+			Steps:  []string{"a origem tá dentro de " + r.OriginFile, "pise na porta e aperte enter"},
 			Target: door, HasTarget: true, Symbol: '>',
 		}
 	}

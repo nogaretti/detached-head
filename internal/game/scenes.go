@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image/color"
 	"math"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -102,26 +101,26 @@ var helpText = []textLine{
 	{"OBJETIVO", colOrigin},
 	{"você começa no HEAD, o presente do repositório.", colHUDAccent},
 	{"desça pelo histórico, era por era, até o primeiro commit.", colHUDAccent},
-	{"lá, a origem ◊ está escondida dentro do maior arquivo.", colHUDAccent},
+	{"lá, o cristal da origem está escondido dentro do maior arquivo.", colHUDAccent},
 	{"", nil},
 	{"O MAPA", colOrigin},
 	{"pastas são praças (roxo), arquivos são salas (azul).", colHUD},
 	{"quanto mais linhas o arquivo tem, maior a sala.", colHUD},
-	{"o > no meio da sala é a porta: enter entra no arquivo.", colHUD},
+	{"o alçapão dourado no meio da sala é a porta: enter entra.", colHUD},
 	{"dentro, cada câmara é uma função. o bug mora na maior.", colHUD},
-	{"letras vermelhas são bugs: g é um bug de .go, M um .md enorme.", colHUD},
+	{"besouros são bugs. a cor é a linguagem, com chifres é arquivo grande.", colHUD},
 	{"", nil},
 	{"VIAGEM NO TEMPO", colOrigin},
-	{"pra voltar uma era (,) você precisa do hash do commit anterior ¤.", colHUD},
+	{"pra voltar uma era (,) você precisa da moeda do hash do commit anterior.", colHUD},
 	{"ele tá dentro de um dos arquivos que mudaram: as placas amarelas.", colHUD},
 	{"dá pra viajar de dentro de um arquivo: você aparece na versão antiga dele.", colHUD},
 	{"avançar pro futuro (.) é sempre livre.", colHUD},
 	{"você chega na mesma posição. se ali não existia nada naquela época,", colHUD},
-	{"você cai no REFLOG: ache o portal Ω pra sair.", colHUD},
+	{"você cai no REFLOG: ache o portal pra sair.", colHUD},
 	{"", nil},
 	{"PARADOXOS", colOrigin},
 	{"matar um bug no passado apaga ele do futuro, mas cria um paradoxo.", colHUD},
-	{"paradoxos viram glitches Ж nas eras seguintes. escolha bem.", colHUD},
+	{"paradoxos viram glitches nas eras seguintes. escolha bem.", colHUD},
 	{"", nil},
 	{"BATALHA", colOrigin},
 	{"esbarrar num bug abre a batalha. a intenção dele aparece antes da sua vez.", colHUD},
@@ -131,32 +130,91 @@ var helpText = []textLine{
 	{"", nil},
 	{"CONTROLES", colOrigin},
 	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar luta", colHUD},
-	{"t anda sozinho até o objetivo · z descansa · + é um hotfix (cura)", colHUD},
+	{"t anda sozinho até o objetivo · z descansa · - e = mudam o zoom", colHUD},
 	{"enter usa escada · espaço espera · m mapa · esc pausa", colHUD},
+}
+
+// ícone de cada seção da ajuda
+func (g *Game) helpIcon(title string) *ebiten.Image {
+	switch title {
+	case "OBJETIVO":
+		return g.art.Origin
+	case "O MAPA":
+		return g.art.StairsDown
+	case "VIAGEM NO TEMPO":
+		return g.art.Hash
+	case "PARADOXOS":
+		return g.art.Glitch
+	case "BATALHA":
+		return g.art.Bug("x.go", false)
+	}
+	return g.art.Player
+}
+
+// helpPages quebra a ajuda em páginas que cabem na tela, sem cortar uma seção no meio
+func (g *Game) helpPages(maxW, maxH float64) [][]textLine {
+	var sections [][]textLine
+	for _, l := range helpText {
+		if l.c == colOrigin {
+			sections = append(sections, nil)
+		}
+		if len(sections) == 0 || l.s == "" {
+			continue
+		}
+		cur := &sections[len(sections)-1]
+		if l.c == colOrigin {
+			*cur = append(*cur, l)
+			continue
+		}
+		for _, w := range g.wrap(l.s, maxW) {
+			*cur = append(*cur, textLine{w, l.c})
+		}
+	}
+	var pages [][]textLine
+	var page []textLine
+	for _, sec := range sections {
+		if len(page) > 0 && float64(len(page)+len(sec)+1)*g.cellH > maxH {
+			pages = append(pages, page)
+			page = nil
+		}
+		if len(page) > 0 {
+			page = append(page, textLine{"", nil})
+		}
+		page = append(page, sec...)
+	}
+	return append(pages, page)
 }
 
 func (g *Game) drawHelp(dst *ebiten.Image) {
 	dst.Fill(colBackground)
-	sh := float64(dst.Bounds().Dy())
-	y := max(g.cellH, sh/2-float64(len(helpText)+2)*g.cellH/2)
+	g.drawGraph(dst)
+	sw, sh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
+	maxW := min(sw-g.cellW*6, g.cellW*80)
+	pages := g.helpPages(maxW-g.cellW*4-g.cellH, sh-g.cellH*6)
+	g.helpPage = min(g.helpPage, len(pages)-1)
+	lines := pages[g.helpPage]
 
-	widest := 0.0
-	for _, l := range helpText {
-		widest = max(widest, g.adv(l.s))
-	}
-	x := max(g.cellW, (float64(dst.Bounds().Dx())-widest)/2)
-
-	for _, l := range helpText {
-		if l.s != "" {
-			s := l.s
-			if l.c == colOrigin {
-				s = strings.ToUpper(s)
-			}
-			g.print(dst, x, y, s, l.c)
+	h := float64(len(lines))*g.cellH + g.cellH*2
+	x := (sw - maxW) / 2
+	y := max(g.cellH*0.5, (sh-h)/2-g.cellH)
+	g.panel(dst, x, y, maxW, h, colOrigin)
+	y += g.cellH
+	for _, l := range lines {
+		switch {
+		case l.s == "":
+		case l.c == colOrigin:
+			g.iconBig(dst, g.helpIcon(l.s), x+g.cellW, y)
+			g.print(dst, x+g.cellW*2+g.cellH, y, l.s, colOrigin)
+		default:
+			g.print(dst, x+g.cellW*2+g.cellH, y, l.s, l.c)
 		}
 		y += g.cellH
 	}
-	g.centered(dst, sh-g.cellH*2, "esc/enter voltar", colHUD)
+	keys := [][2]string{{"ESC", "voltar"}}
+	if len(pages) > 1 {
+		keys = append([][2]string{{"←→", fmt.Sprintf("página %d/%d", g.helpPage+1, len(pages))}}, keys...)
+	}
+	g.drawKeysHint(dst, sh-g.cellH*1.6, keys)
 }
 
 func (g *Game) drawPause(dst *ebiten.Image) {
