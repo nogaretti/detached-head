@@ -94,13 +94,16 @@ func (r *Run) ensureEra(e int) {
 	if _, ok := r.monsters[e]; !ok {
 		var list []*Monster
 		for _, room := range lvl.Rooms {
-			if room.Dir || !hasBug(room) {
+			if room.Dir || !hasBug(room) || (e == 0 && room.Rect.Center() == r.Origin) {
 				continue
 			}
 			if at, dead := r.killedAt[room.Path]; dead && at <= e {
 				continue
 			}
 			list = append(list, newBug(room))
+		}
+		if e == 0 {
+			list = append(list, mirror(r.Origin))
 		}
 		r.monsters[e] = list
 	}
@@ -154,6 +157,11 @@ func (r *Run) kill(m *Monster) {
 
 	if m.Glitch {
 		r.say("o paradoxo se desfez.")
+		return
+	}
+	if m.ID == mirrorID {
+		r.Paradox++
+		r.say("o reflexo se desfez. a origem ta livre.")
 		return
 	}
 
@@ -242,4 +250,18 @@ func sign(n int) int {
 		return -1
 	}
 	return 0
+}
+
+// Corruption é quantos paradoxos do passado afetam a era atual.
+func (r *Run) Corruption() int {
+	if r.reflog != nil {
+		return 0
+	}
+	n := 0
+	for _, at := range r.paradoxes {
+		if at < r.Era {
+			n++
+		}
+	}
+	return n
 }

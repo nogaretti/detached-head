@@ -28,6 +28,8 @@ type Run struct {
 	Charges int
 	HP      int
 	Dead    bool
+	Won     bool
+	Origin  world.Pos // onde fica a origem na era 0
 	Paradox int
 	Kills   int
 	Log     []string
@@ -57,9 +59,10 @@ func New(levels []dungeon.Level) *Run {
 		killedAt: map[string]int{},
 		glitches: map[int]int{},
 		rng:      rand.New(rand.NewPCG(seed, seed>>1)),
+		Origin:   findOrigin(levels[0]),
 	}
 	r.ensureEra(era)
-	r.say("detached HEAD. o primeiro commit te espera no fundo do historico.")
+	r.say("detached HEAD. ache a origem no primeiro commit. , volta no tempo.")
 	return r
 }
 
@@ -81,8 +84,10 @@ func (r *Run) say(format string, args ...any) {
 }
 
 // Move anda ou, se tiver um monstro no caminho, ataca ele.
+func (r *Run) Over() bool { return r.Dead || r.Won }
+
 func (r *Run) Move(d world.Pos) {
-	if r.Dead {
+	if r.Over() {
 		return
 	}
 	if m := r.monsterAt(r.World.Player.Add(d)); m != nil {
@@ -97,12 +102,16 @@ func (r *Run) Move(d world.Pos) {
 	if r.reflog != nil && r.World.Map.At(r.World.Player) == world.Portal {
 		r.leaveReflog()
 	}
+	r.checkOrigin()
+	if r.Won {
+		return
+	}
 	r.afterTurn()
 }
 
 // Wait passa o turno sem fazer nada.
 func (r *Run) Wait() {
-	if r.Dead {
+	if r.Over() {
 		return
 	}
 	r.World.Turn++
@@ -113,7 +122,7 @@ func (r *Run) Wait() {
 func (r *Run) Travel(dir int) bool {
 	target := r.Era + dir
 	switch {
-	case r.Dead:
+	case r.Over():
 		return false
 	case r.reflog != nil:
 		r.say("o tempo nao corre no reflog. ache o portal.")
