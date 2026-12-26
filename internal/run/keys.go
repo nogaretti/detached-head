@@ -30,6 +30,7 @@ func changedFiles(levels []dungeon.Level) map[int][]string {
 		type change struct {
 			path  string
 			delta int
+			code  bool
 		}
 		var changes []change
 		for _, f := range levels[k].Era.Files {
@@ -37,9 +38,13 @@ func changedFiles(levels []dungeon.Level) map[int][]string {
 			if (existed && p.hash == f.Hash) || dungeon.Ignored(f.Path) {
 				continue
 			}
-			changes = append(changes, change{f.Path, abs(f.Lines - p.lines)})
+			changes = append(changes, change{f.Path, abs(f.Lines - p.lines), dungeon.IsCode(f.Path)})
 		}
+		// código primeiro: json e arquivo de tradução gigante mudam muito mas não são interessantes
 		sort.Slice(changes, func(i, j int) bool {
+			if changes[i].code != changes[j].code {
+				return changes[i].code
+			}
 			if changes[i].delta != changes[j].delta {
 				return changes[i].delta > changes[j].delta
 			}

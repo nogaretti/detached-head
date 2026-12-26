@@ -51,6 +51,22 @@ func TestNoMaximoCincoSuspeitos(t *testing.T) {
 	}
 }
 
+func TestSuspeitosPreferemCodigo(t *testing.T) {
+	ls := dungeon.Build([]history.Era{
+		{Hash: "x", Files: []history.File{{Path: "pt.json", Lines: 10, Hash: "a"}}},
+		{Hash: "y", Files: []history.File{
+			{Path: "pt.json", Lines: 5000, Hash: "b"},
+			{Path: "a.go", Lines: 3, Hash: "c"}, {Path: "b.go", Lines: 3, Hash: "d"},
+			{Path: "c.py", Lines: 3, Hash: "e"}, {Path: "d.js", Lines: 3, Hash: "f"}, {Path: "e.sh", Lines: 3, Hash: "g"},
+		}},
+	})
+	for _, f := range changedFiles(ls)[1] {
+		if f == "pt.json" {
+			t.Error("com 5 arquivos de codigo mudados, o json nao devia ser suspeito")
+		}
+	}
+}
+
 func TestEraSemMudancaEPassagemLivre(t *testing.T) {
 	r := New(keyEras(), nil)
 	r.World.Player = r.Levels[2].Start

@@ -27,7 +27,7 @@ var ignoredNames = map[string]bool{
 }
 
 var ignoredExts = map[string]bool{
-	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".ico": true, ".webp": true,
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".ico": true, ".webp": true, ".svg": true,
 	".ttf": true, ".otf": true, ".woff": true, ".woff2": true,
 	".zip": true, ".tar": true, ".gz": true, ".pdf": true,
 }
@@ -49,4 +49,10 @@ func Ignored(p string) bool {
 
 func clampSize(w, h int) (int, int) {
 	return min(max(w, MinRoomW), MaxRoomW), min(max(h, MinRoomH), MaxRoomH)
+}
+
+// IsCode diz se o jogo sabe ler as funções desse arquivo (tem regra em sections.go).
+func IsCode(p string) bool {
+	_, ok := sectionRules[strings.ToLower(path.Ext(p))]
+	return ok
 }
