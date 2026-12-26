@@ -94,6 +94,9 @@ func Sections(filePath string, content []byte) []Section {
 	return merge(starts)
 }
 
+// Blocks divide um arquivo que não dá pra ler (ficou fora do pacote) só pelo número de linhas.
+func Blocks(lines int) []Section { return chunks(max(1, lines)) }
+
 func chunks(total int) []Section {
 	size := max(chunkLines, (total+maxSections-1)/maxSections)
 	var out []Section

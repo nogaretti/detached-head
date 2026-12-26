@@ -92,16 +92,22 @@ func (r *Run) interiorFor(era int, path string) *interior {
 	}
 
 	var data []byte
-	if r.src != nil {
-		for _, f := range r.Levels[era].Era.Files {
-			if f.Path == path {
+	lines := 0
+	for _, f := range r.Levels[era].Era.Files {
+		if f.Path == path {
+			lines = f.Lines
+			if r.src != nil {
 				data, _ = r.src.Blob(f.Hash)
-				break
 			}
+			break
 		}
 	}
+	sections := dungeon.Sections(path, data)
+	if data == nil && lines > 0 {
+		sections = dungeon.Blocks(lines) // sem o conteúdo, pelo menos o tamanho certo
+	}
 	it := &interior{
-		level: dungeon.Interior(path, dungeon.Sections(path, data)),
+		level: dungeon.Interior(path, sections),
 		file:  path,
 		era:   era,
 	}
