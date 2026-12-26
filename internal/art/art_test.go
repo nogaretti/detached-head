@@ -14,7 +14,7 @@ func TestSpritesBemFormados(t *testing.T) {
 		"testFail": testFail, "testPass": testPass, "decalPaper": decalPaper, "decalCable": decalCable,
 		"decalMug": decalMug, "decalFloppy": decalFloppy, "decalCrack": decalCrack, "decalNote": decalNote,
 		"decalShard": decalShard, "propVent": propVent, "propTodo": propTodo,
-		"monitor0": propMonitor[0], "monitor1": propMonitor[1], "rack0": rack[0], "rack1": rack[1],
+		"orig0": orig[0], "orig1": orig[1], "pager": pager, "monitor0": propMonitor[0], "monitor1": propMonitor[1], "rack0": rack[0], "rack1": rack[1],
 	}
 	for v, frames := range playerFrames() {
 		for f, rows := range frames {

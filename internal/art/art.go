@@ -36,6 +36,8 @@ type Set struct {
 	Corrupt                                               *ebiten.Image
 	VaultDoor, Block, BlockDone, Mark, TestFail, TestPass *ebiten.Image
 	Gate                                                  [2]*ebiten.Image
+	Orig                                                  [2]*ebiten.Image
+	Pager, Monitor                                        *ebiten.Image
 
 	tops    [numKinds][variants]*ebiten.Image
 	tinted  map[tintKey]*ebiten.Image
@@ -105,6 +107,9 @@ func Load() *Set {
 		Mark:        sprite(mergeMark, nil),
 		TestFail:    sprite(testFail, nil),
 		TestPass:    sprite(testPass, nil),
+		Orig:        [2]*ebiten.Image{sprite(orig[0], nil), sprite(orig[1], nil)},
+		Pager:       sprite(pager, nil),
+		Monitor:     sprite(propMonitor[1], nil),
 		Gate:        [2]*ebiten.Image{sprite(gateBars, nil), sprite(gateBars, map[rune]color.RGBA{'r': Palette['m'], 'R': Palette['M']})},
 	}
 	for v, frames := range playerFrames() {
@@ -158,6 +163,9 @@ func (s *Set) Decal(k Kind, seed uint32, age int) *ebiten.Image {
 	list := s.decals[k]
 	return list[(h/100)%uint32(len(list))]
 }
+
+// Mug é a caneca de café (pra cena da mesa)
+func (s *Set) Mug() *ebiten.Image { return s.decals[KindRoom][2] }
 
 // Prop é o que fica pendurado na face da parede (monitor piscando, ventilação, post-it), ou nil.
 func (s *Set) Prop(k Kind, seed uint32, tick int) *ebiten.Image {
