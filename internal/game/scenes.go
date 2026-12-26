@@ -101,6 +101,7 @@ func (g *Game) drawKeysHint(dst *ebiten.Image, y float64, keys [][2]string) {
 
 var helpText = []textLine{
 	{"OBJETIVO", colOrigin},
+	{"03:12, plantão. o histórico do repositório tá corrompido e você não lembra da noite passada.", colHUDAccent},
 	{"você começa no HEAD, o presente do repositório.", colHUDAccent},
 	{"desça pelo histórico, era por era, até o primeiro commit.", colHUDAccent},
 	{"lá, o cristal da origem está escondido dentro do maior arquivo.", colHUDAccent},
@@ -116,13 +117,20 @@ var helpText = []textLine{
 	{"pra voltar uma era (,) você precisa da moeda do hash do commit anterior.", colHUD},
 	{"ele tá dentro de um dos arquivos que mudaram: as placas amarelas.", colHUD},
 	{"dá pra viajar de dentro de um arquivo: você aparece na versão antiga dele.", colHUD},
+	{"muitas vezes o hash tá trancado num COFRE (a porta de metal com #).", colHUD},
 	{"avançar pro futuro (.) é sempre livre.", colHUD},
 	{"você chega na mesma posição. se ali não existia nada naquela época,", colHUD},
 	{"você cai no REFLOG: ache o portal pra sair.", colHUD},
 	{"", nil},
+	{"COFRES", colOrigin},
+	{"merge conflict: empurre os blocos até os marcadores amarelos. só dá pra empurrar.", colHUD},
+	{"testes quebrados: enter num teste conserta ele mas inverte os vizinhos em cruz.", colHUD},
+	{"deixe tudo resolvido e o portão abre. backspace desfaz, r recomeça.", colHUD},
+	{"", nil},
 	{"PARADOXOS", colOrigin},
 	{"matar um bug no passado apaga ele do futuro, mas cria um paradoxo.", colHUD},
 	{"paradoxos viram glitches nas eras seguintes. escolha bem.", colHUD},
+	{"o final muda com quantos paradoxos você deixou pelo caminho.", colHUD},
 	{"", nil},
 	{"BATALHA", colOrigin},
 	{"esbarrar num bug abre a batalha. a intenção dele aparece antes da sua vez.", colHUD},
@@ -145,6 +153,8 @@ func (g *Game) helpIcon(title string) *ebiten.Image {
 		return g.art.StairsDown
 	case "VIAGEM NO TEMPO":
 		return g.art.Hash
+	case "COFRES":
+		return g.art.VaultDoor
 	case "PARADOXOS":
 		return g.art.Glitch
 	case "BATALHA":
