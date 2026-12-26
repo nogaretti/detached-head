@@ -1,0 +1,52 @@
+# a cada push na main: roda os testes, compila o wasm, empacota os repos e publica no GitHub Pages
+name: site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # o pacote precisa do histórico inteiro
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # o pacote game precisa de X11 pra compilar no linux, então testa só a lógica
+      - name: testes
+        run: go test ./internal/dungeon ./internal/history ./internal/pack ./internal/run ./internal/world
+
+      - name: clona o rastro
+        run: git clone https://github.com/nogaretti/rastro ../rastro
+
+      - name: monta o site
+        run: scripts/build-web.sh ../rastro
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
