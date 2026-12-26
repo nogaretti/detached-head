@@ -66,6 +66,9 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 	if g.flash > 0 {
 		g.tint(screen, colGlitch, float32(g.flash)/flashFrames*0.25)
 	}
+	if !g.run.Over() {
+		g.drawObjective(screen)
+	}
 	g.drawHUD(screen, rows)
 	switch {
 	case g.run.Won:

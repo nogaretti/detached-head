@@ -34,8 +34,9 @@ type Run struct {
 	Kills   int
 	Log     []string
 
-	reflog *dungeon.Level // != nil quando o jogador tá no reflog
-	back   world.Pos      // onde ele caiu, pra voltar perto quando sair
+	reflog     *dungeon.Level // != nil quando o jogador tá no reflog
+	reflogExit world.Pos
+	back       world.Pos // onde ele caiu, pra voltar perto quando sair
 
 	monsters  map[int][]*Monster
 	killedAt  map[string]int // arquivo -> primeira era em que o bug dele morreu
@@ -192,6 +193,13 @@ func (r *Run) enterReflog() {
 	r.reflog = &lvl
 	r.World.Map = lvl.Map
 	r.World.Player = lvl.Start
+	for y := range lvl.Map.H {
+		for x := range lvl.Map.W {
+			if p := (world.Pos{X: x, Y: y}); lvl.Map.At(p) == world.Portal {
+				r.reflogExit = p
+			}
+		}
+	}
 }
 
 func (r *Run) leaveReflog() {
