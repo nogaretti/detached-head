@@ -26,22 +26,20 @@ var logo = []string{
 }
 
 func titleMenu() menu {
-	return menu{items: []menuItem{
-		{"novo jogo", "começar no HEAD"},
-		{"como jogar", "objetivo e controles"},
-		{"sair", ""},
-	}}
+	return menu{items: withQuit([]menuItem{
+		{"novo", "novo jogo", "começar no HEAD"},
+		{"ajuda", "como jogar", "objetivo e controles"},
+	})}
 }
 
 func pauseMenu() menu {
-	return menu{items: []menuItem{
-		{"continuar", ""},
-		{"como jogar", ""},
-		{"recomeçar", "nova partida no mesmo repo"},
-		{soundLabel(false), ""},
-		{"voltar ao título", ""},
-		{"sair", ""},
-	}}
+	return menu{items: withQuit([]menuItem{
+		{"continuar", "continuar", ""},
+		{"ajuda", "como jogar", ""},
+		{"recomecar", "recomeçar", "nova partida no mesmo repo"},
+		{"som", soundLabel(false), ""},
+		{"titulo", "voltar ao título", ""},
+	})}
 }
 
 func soundLabel(muted bool) string {

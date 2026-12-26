@@ -7,9 +7,13 @@ import (
 )
 
 type menuItem struct {
+	id    string
 	label string
 	hint  string // aparece do lado quando o item tá selecionado
 }
+
+// CanQuit é false no navegador, onde "sair" só deixaria a tela preta
+var CanQuit = true
 
 type menu struct {
 	items []menuItem
@@ -25,17 +29,33 @@ func backPressed() bool {
 	return inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeyQ)
 }
 
-// update devolve o índice escolhido, ou -1 se nada foi escolhido nesse frame
-func (m *menu) update() int {
+// update devolve o id do item escolhido, ou "" se nada foi escolhido nesse frame
+func (m *menu) update() string {
 	switch {
 	case pressed(ebiten.KeyArrowUp) || pressed(ebiten.KeyK) || pressed(ebiten.KeyW):
 		m.cur = (m.cur + len(m.items) - 1) % len(m.items)
 	case pressed(ebiten.KeyArrowDown) || pressed(ebiten.KeyJ) || pressed(ebiten.KeyS):
 		m.cur = (m.cur + 1) % len(m.items)
 	case confirmPressed():
-		return m.cur
+		return m.items[m.cur].id
 	}
-	return -1
+	return ""
+}
+
+func (m *menu) item(id string) *menuItem {
+	for i := range m.items {
+		if m.items[i].id == id {
+			return &m.items[i]
+		}
+	}
+	return nil
+}
+
+func withQuit(items []menuItem) []menuItem {
+	if CanQuit {
+		items = append(items, menuItem{"sair", "sair", ""})
+	}
+	return items
 }
 
 // draw desenha o menu centralizado a partir da linha y (em pixels)

@@ -124,11 +124,11 @@ func (g *Game) Update() error {
 	switch g.scene {
 	case sceneTitle:
 		switch g.titleMenu.update() {
-		case 0:
+		case "novo":
 			g.newRun()
-		case 1:
+		case "ajuda":
 			g.helpBack, g.scene = sceneTitle, sceneHelp
-		case 2:
+		case "sair":
 			return ebiten.Termination
 		}
 	case sceneHelp:
@@ -141,18 +141,18 @@ func (g *Game) Update() error {
 			return nil
 		}
 		switch g.pauseMenu.update() {
-		case 0:
+		case "continuar":
 			g.scene = scenePlay
-		case 1:
+		case "ajuda":
 			g.helpBack, g.scene = scenePause, sceneHelp
-		case 2:
+		case "recomecar":
 			g.newRun()
-		case 3:
+		case "som":
 			g.sfx.muted = !g.sfx.muted
-			g.pauseMenu.items[3].label = soundLabel(g.sfx.muted)
-		case 4:
+			g.pauseMenu.item("som").label = soundLabel(g.sfx.muted)
+		case "titulo":
 			g.titleMenu.cur, g.scene = 0, sceneTitle
-		case 5:
+		case "sair":
 			return ebiten.Termination
 		}
 	case scenePlay:
