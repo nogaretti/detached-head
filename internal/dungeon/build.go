@@ -30,6 +30,7 @@ type Level struct {
 	Era   history.Era
 	Map   *world.Map
 	Rooms []Room
+	Notes []Note
 	Start world.Pos
 }
 
