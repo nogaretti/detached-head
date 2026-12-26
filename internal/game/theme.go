@@ -32,4 +32,6 @@ var (
 	colWarning     = hex(0xd8a657)
 	colFileFloor   = hex(0x263040)
 	colFileWall    = hex(0x34405a)
+	colModified    = hex(0xe8c547)
+	colChecked     = hex(0x55596b)
 )

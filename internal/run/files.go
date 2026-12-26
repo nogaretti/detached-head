@@ -18,6 +18,7 @@ type interior struct {
 	file     string
 	era      int
 	monsters []*Monster
+	key      *world.Pos // onde tá o hash da era anterior, se esse arquivo tem
 }
 
 func interiorKey(era int, file string) string {
@@ -58,6 +59,7 @@ func (r *Run) enterFile() bool {
 
 	it := r.interiorFor(r.Era, room.Path)
 	r.inside = it
+	r.markChecked(it)
 	r.door = r.World.Player
 	r.World.Map = it.level.Map
 	r.World.Player = it.level.Start
@@ -135,6 +137,8 @@ func (r *Run) populate(it *interior) {
 			it.monsters = append(it.monsters, bug)
 		}
 	}
+
+	r.placeKey(it, home)
 
 	for _, sec := range it.level.Rooms {
 		entrance := sec.Rect.Contains(it.level.Start)

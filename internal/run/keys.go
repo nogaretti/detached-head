@@ -1,0 +1,113 @@
+package run
+
+import (
+	"sort"
+
+	"github.com/nogaretti/detached-head/internal/dungeon"
+	"github.com/nogaretti/detached-head/internal/world"
+)
+
+// Pra voltar da era k pra k-1 precisa do hash de k-1, que fica escondido
+// dentro de um dos arquivos que mudaram entre as duas.
+
+// changedFiles devolve, pra cada era k >= 1, os arquivos criados ou modificados desde a era k-1.
+func changedFiles(levels []dungeon.Level) map[int][]string {
+	out := map[int][]string{}
+	for k := 1; k < len(levels); k++ {
+		prev := map[string]string{}
+		for _, f := range levels[k-1].Era.Files {
+			prev[f.Path] = f.Hash
+		}
+		for _, f := range levels[k].Era.Files {
+			if h, ok := prev[f.Path]; (!ok || h != f.Hash) && !dungeon.Ignored(f.Path) {
+				out[k] = append(out[k], f.Path)
+			}
+		}
+		sort.Strings(out[k])
+	}
+	return out
+}
+
+func (r *Run) setupKeys() {
+	r.changed = changedFiles(r.Levels)
+	r.keyFile = map[int]string{}
+	r.unlocked = map[int]bool{}
+	r.checked = map[int]map[string]bool{}
+	for k := 1; k < len(r.Levels); k++ {
+		files := r.changed[k]
+		if len(files) == 0 {
+			r.unlocked[k-1] = true // nada mudou, passagem livre
+			continue
+		}
+		r.keyFile[k] = files[hashOf(r.Levels[k].Era.Hash)%uint64(len(files))]
+	}
+}
+
+// Changed são os arquivos modificados na era atual (onde o hash pode estar).
+func (r *Run) Changed() []string { return r.changed[r.Era] }
+
+func (r *Run) IsChanged(path string) bool {
+	for _, f := range r.changed[r.Era] {
+		if f == path {
+			return true
+		}
+	}
+	return false
+}
+
+// Checked diz se o jogador já vasculhou esse arquivo na era atual.
+func (r *Run) Checked(path string) bool { return r.checked[r.Era][path] }
+
+// HasKey diz se já dá pra voltar uma era.
+func (r *Run) HasKey() bool { return r.Era == 0 || r.unlocked[r.Era-1] }
+
+func (r *Run) markChecked(it *interior) {
+	if r.checked[it.era] == nil {
+		r.checked[it.era] = map[string]bool{}
+	}
+	r.checked[it.era][it.file] = true
+}
+
+// põe o hash numa câmara do arquivo que não seja a entrada nem a do bug
+func (r *Run) placeKey(it *interior, home dungeon.Room) {
+	if r.keyFile[it.era] != it.file || r.unlocked[it.era-1] {
+		return
+	}
+	var options []dungeon.Room
+	for _, sec := range it.level.Rooms {
+		if !sec.Rect.Contains(it.level.Start) && sec.Label != home.Label {
+			options = append(options, sec)
+		}
+	}
+	var p world.Pos
+	if len(options) > 0 {
+		p = options[hashOf(it.file+"#key")%uint64(len(options))].Rect.Center()
+	} else {
+		// arquivo de uma câmara só: canto de cima
+		first := it.level.Rooms[0].Rect
+		p = world.Pos{X: first.X + first.W - 1, Y: first.Y}
+	}
+	it.key = &p
+}
+
+// KeyPos é onde tá o hash, se o jogador tá no arquivo que tem ele.
+func (r *Run) KeyPos() (world.Pos, bool) {
+	if r.inside == nil || r.inside.key == nil {
+		return world.Pos{}, false
+	}
+	return *r.inside.key, true
+}
+
+func (r *Run) pickKey() {
+	it := r.inside
+	if it == nil || it.key == nil || *it.key != r.World.Player {
+		return
+	}
+	it.key = nil
+	r.unlocked[it.era-1] = true
+	short := r.Levels[it.era-1].Era.Hash
+	if len(short) > 7 {
+		short = short[:7]
+	}
+	r.say("voce pegou o hash %s! saia do arquivo e aperte , pra voltar no tempo.", short)
+}

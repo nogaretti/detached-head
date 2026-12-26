@@ -11,7 +11,7 @@ func enterOrigin(t *testing.T, r *Run) {
 	t.Helper()
 	r.World.Player = r.Levels[len(r.Levels)-1].Start
 	for r.Era > 0 {
-		r.Charges = MaxCharges
+		r.unlocked[r.Era-1] = true
 		if !r.Travel(-1) {
 			t.Fatal("nao conseguiu viajar")
 		}

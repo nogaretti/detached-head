@@ -36,6 +36,13 @@ func (r *Run) Objective() Objective {
 		}
 
 	case r.inside != nil:
+		if key, ok := r.KeyPos(); ok {
+			return Objective{
+				Goal:   "dentro de " + r.inside.file,
+				Steps:  []string{"o hash do commit anterior ta aqui! pegue o ¤"},
+				Target: key, HasTarget: true, Symbol: '¤',
+			}
+		}
 		if bug := r.fileBug(); bug != nil {
 			return Objective{
 				Goal:   "dentro de " + r.inside.file,
@@ -43,9 +50,13 @@ func (r *Run) Objective() Objective {
 				Target: bug.Pos, HasTarget: true, Symbol: bug.Glyph,
 			}
 		}
+		step := "nada mais aqui. saia pela escada < (enter)"
+		if r.Era > 0 && !r.HasKey() {
+			step = "o hash nao ta nesse arquivo. saia e tente outro"
+		}
 		return Objective{
 			Goal:   "dentro de " + r.inside.file,
-			Steps:  []string{"nenhum bug aqui. saia pela escada < (enter)"},
+			Steps:  []string{step},
 			Target: r.inside.level.Stairs, HasTarget: true, Symbol: '<',
 		}
 
@@ -58,11 +69,31 @@ func (r *Run) Objective() Objective {
 		}
 	}
 
-	steps := []string{fmt.Sprintf("era %d -> 0 · aperte , pra voltar", r.Era)}
-	if r.Charges == 0 {
-		steps = append(steps, "sem carga ●: ande pra recarregar")
+	if r.HasKey() {
+		return Objective{
+			Goal:  "volte ao primeiro commit",
+			Steps: []string{fmt.Sprintf("voce tem o hash. aperte , pra ir pra era %d", r.Era-1)},
+		}
 	}
-	return Objective{Goal: "volte ao primeiro commit", Steps: steps}
+	where := fmt.Sprintf("ele ta num dos %d arquivos modificados (placa amarela)", len(r.Changed()))
+	if len(r.Changed()) == 1 {
+		where = "ele ta no arquivo modificado (placa amarela)"
+	}
+	o := Objective{Goal: "ache o hash do commit anterior", Steps: []string{where}}
+	// aponta pro arquivo modificado ainda não vasculhado mais perto
+	best := -1
+	for _, f := range r.Changed() {
+		room, ok := r.fileIn(r.Era, f)
+		if !ok || r.Checked(f) {
+			continue
+		}
+		c := room.Rect.Center()
+		d := max(abs(c.X-r.World.Player.X), abs(c.Y-r.World.Player.Y))
+		if best < 0 || d < best {
+			best, o.Target, o.HasTarget, o.Symbol = d, c, true, '>'
+		}
+	}
+	return o
 }
 
 // o bug principal do arquivo onde o jogador tá

@@ -12,20 +12,17 @@ import (
 )
 
 const (
-	MaxCharges    = 3
-	RechargeEvery = 20 // turnos pra recuperar uma carga
-	MaxHP         = 30
-	regenEvery    = 8
-	playerAtk     = 4
-	maxLog        = 50
-	maxEchoes     = 10
+	MaxHP      = 30
+	regenEvery = 8
+	playerAtk  = 4
+	maxLog     = 50
+	maxEchoes  = 10
 )
 
 type Run struct {
 	Levels  []dungeon.Level
 	Era     int
 	World   *world.World
-	Charges int
 	HP      int
 	Dead    bool
 	Won     bool
@@ -46,6 +43,11 @@ type Run struct {
 	door      world.Pos // a escada por onde ele entrou
 	interiors map[string]*interior
 
+	changed  map[int][]string        // era -> arquivos que mudaram desde a anterior
+	keyFile  map[int]string          // era -> arquivo onde tá o hash da era anterior
+	unlocked map[int]bool            // eras do passado que já dá pra visitar
+	checked  map[int]map[string]bool // arquivos já vasculhados em cada era
+
 	monsters  map[int][]*Monster
 	killedAt  map[string]int // arquivo -> primeira era em que o bug dele morreu
 	paradoxes []int          // era onde cada paradoxo foi criado
@@ -62,7 +64,6 @@ func New(levels []dungeon.Level, src Source) *Run {
 		Levels:   levels,
 		Era:      era,
 		World:    &world.World{Map: l.Map, Player: l.Start},
-		Charges:  MaxCharges,
 		HP:       MaxHP,
 		monsters: map[int][]*Monster{},
 		killedAt: map[string]int{},
@@ -73,6 +74,7 @@ func New(levels []dungeon.Level, src Source) *Run {
 		src:        src,
 		interiors:  map[string]*interior{},
 	}
+	r.setupKeys()
 	r.ensureEra(era)
 	r.say("detached HEAD. desca ate o primeiro commit e ache a origem.")
 	return r
@@ -117,6 +119,7 @@ func (r *Run) Move(d world.Pos) {
 	if r.reflog != nil && r.World.Map.At(r.World.Player) == world.Portal {
 		r.leaveReflog()
 	}
+	r.pickKey()
 	r.checkOrigin()
 	if r.Won {
 		return
@@ -151,12 +154,11 @@ func (r *Run) Travel(dir int) bool {
 	case target >= len(r.Levels):
 		r.say("nao da pra ir alem do HEAD.")
 		return false
-	case r.Charges == 0:
-		r.say("sem carga temporal. espere recarregar.")
+	case dir < 0 && !r.unlocked[target]:
+		r.say("voce precisa do hash do commit anterior. ele ta num dos arquivos modificados (placa amarela).")
 		return false
 	}
 
-	r.Charges--
 	r.Era = target
 	r.ensureEra(target)
 	lvl := &r.Levels[target]
@@ -270,14 +272,9 @@ func (r *Run) afterTurn() {
 	}
 }
 
-// regenera vida e carga temporal com o passar dos turnos
+// regenera vida com o passar dos turnos
 func (r *Run) tick() {
-	t := r.World.Turn
-	if t%regenEvery == 0 && r.HP < MaxHP {
+	if r.World.Turn%regenEvery == 0 && r.HP < MaxHP {
 		r.HP++
-	}
-	if t%RechargeEvery == 0 && r.Charges < MaxCharges {
-		r.Charges++
-		r.say("+1 carga temporal.")
 	}
 }

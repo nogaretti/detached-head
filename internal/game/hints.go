@@ -20,9 +20,20 @@ var hints = []struct {
 	when func(g *Game) bool
 }{
 	{hint{"inicio", []string{
-		"voce ta no HEAD, o presente do repo.",
-		"aperte , pra voltar uma era no tempo.",
+		"voce ta no HEAD. pra voltar no tempo precisa do hash do commit anterior.",
+		"ele ta escondido num dos arquivos de placa AMARELA (os que mudaram).",
 	}}, func(g *Game) bool { return g.run.World.Turn == 0 && g.playFrames > 40 }},
+
+	{hint{"pegou", []string{
+		"com o hash na mao, saia do arquivo (<) e aperte , pra voltar uma era.",
+		"voltar pro futuro (.) e sempre livre.",
+	}}, func(g *Game) bool { return g.run.Era > 0 && g.run.HasKey() && g.run.World.Turn > 0 }},
+
+	{hint{"vazio", []string{
+		"o hash nao tava nesse. os arquivos vasculhados ficam com a placa cinza.",
+	}}, func(g *Game) bool {
+		return !g.run.InFile() && g.run.Era > 0 && !g.run.HasKey() && g.anyChecked()
+	}},
 
 	{hint{"porta", []string{
 		"cada sala e um arquivo. o > no meio e a porta.",
@@ -68,6 +79,15 @@ func (g *Game) monsterNear(r int, warning bool) bool {
 	p := g.run.World.Player
 	for _, m := range g.run.Monsters() {
 		if m.Warning == warning && max(abs(m.Pos.X-p.X), abs(m.Pos.Y-p.Y)) <= r {
+			return true
+		}
+	}
+	return false
+}
+
+func (g *Game) anyChecked() bool {
+	for _, f := range g.run.Changed() {
+		if g.run.Checked(f) {
 			return true
 		}
 	}

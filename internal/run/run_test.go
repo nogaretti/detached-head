@@ -28,14 +28,15 @@ func roomOf(l dungeon.Level, path string) dungeon.Room {
 
 func TestComecaNoHEAD(t *testing.T) {
 	r := New(levels(), nil)
-	if r.Era != 1 || r.Charges != MaxCharges || r.InReflog() {
-		t.Errorf("estado inicial errado: era=%d cargas=%d", r.Era, r.Charges)
+	if r.Era != 1 || r.HP != MaxHP || r.InReflog() {
+		t.Errorf("estado inicial errado: era=%d hp=%d", r.Era, r.HP)
 	}
 }
 
 func TestViagemMantemPosicao(t *testing.T) {
 	r := New(levels(), nil)
 	r.World.Player = r.Levels[1].Start // a raiz existe nas duas eras
+	r.unlocked[0] = true
 
 	if !r.Travel(-1) {
 		t.Fatal("devia conseguir voltar pro passado")
@@ -43,8 +44,8 @@ func TestViagemMantemPosicao(t *testing.T) {
 	if r.Era != 0 || r.World.Map != r.Levels[0].Map {
 		t.Error("nao trocou de era")
 	}
-	if r.World.Player != r.Levels[1].Start || r.Charges != MaxCharges-1 {
-		t.Errorf("posicao ou carga errada: %v, %d", r.World.Player, r.Charges)
+	if r.World.Player != r.Levels[1].Start {
+		t.Errorf("posicao errada: %v", r.World.Player)
 	}
 	if r.Travel(-1) {
 		t.Error("nao existe era antes da 0")
@@ -58,6 +59,7 @@ func TestCaiNoReflogEVolta(t *testing.T) {
 		t.Skip("a sala nova coincidiu com chao no passado, teste nao se aplica")
 	}
 	r.World.Player = novo
+	r.unlocked[0] = true
 
 	r.Travel(-1)
 	if !r.InReflog() {
@@ -95,31 +97,4 @@ func portal(t *testing.T, m *world.Map) world.Pos {
 	}
 	t.Fatal("sem portal")
 	return world.Pos{}
-}
-
-func TestCargasAcabamERecarregam(t *testing.T) {
-	r := New(levels(), nil)
-	r.World.Player = r.Levels[1].Start
-	for range MaxCharges {
-		r.Travel(-1)
-		r.Travel(1)
-	}
-	if r.Charges != 0 {
-		t.Fatalf("devia ter gastado tudo, sobrou %d", r.Charges)
-	}
-	if r.Travel(-1) {
-		t.Error("viajou sem carga")
-	}
-
-	// anda de um lado pro outro até recarregar
-	for i := 0; r.Charges == 0 && i < RechargeEvery*2; i++ {
-		d := world.Right
-		if i%2 == 1 {
-			d = world.Left
-		}
-		r.Move(d)
-	}
-	if r.Charges != 1 {
-		t.Errorf("depois de andar devia ter 1 carga, tem %d", r.Charges)
-	}
 }

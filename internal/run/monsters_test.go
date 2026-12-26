@@ -12,7 +12,7 @@ import (
 func threeEras() []dungeon.Level {
 	era := func(h string, lines int) history.Era {
 		return history.Era{Hash: h, Message: h, Files: []history.File{
-			{Path: "core.go", Lines: lines}, {Path: "main.go", Lines: 500},
+			{Path: "core.go", Lines: lines, Hash: "core-" + h}, {Path: "main.go", Lines: 500, Hash: "main"},
 		}}
 	}
 	return dungeon.Build([]history.Era{era("era0aaaaaa", 30), era("era1bbbbbb", 300), era("era2cccccc", 900)})

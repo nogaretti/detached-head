@@ -8,13 +8,13 @@ import (
 
 func TestObjetivoMudaComOEstado(t *testing.T) {
 	r := New(threeEras(), nil)
-	if o := r.Objective(); o.Goal != "volte ao primeiro commit" || o.HasTarget {
-		t.Errorf("no HEAD: %+v", o)
+	if o := r.Objective(); o.Goal != "ache o hash do commit anterior" || !o.HasTarget || o.Symbol != '>' {
+		t.Errorf("no HEAD sem o hash: %+v", o)
 	}
 
 	r.World.Player = r.Levels[2].Start
 	for r.Era > 0 {
-		r.Charges = MaxCharges
+		r.unlocked[r.Era-1] = true
 		r.Travel(-1)
 	}
 	door, _ := r.OriginDoor()
@@ -38,6 +38,7 @@ func TestObjetivoMudaComOEstado(t *testing.T) {
 func TestObjetivoDentroDeArquivo(t *testing.T) {
 	r := New(threeEras(), nil)
 	r.inside = coreWithBug(r, 2)
+	r.inside.key = nil
 	if o := r.Objective(); o.Target != r.fileBug().Pos {
 		t.Errorf("devia apontar pro bug do arquivo: %+v", o)
 	}
@@ -54,6 +55,7 @@ func TestObjetivoNoReflog(t *testing.T) {
 		t.Skip()
 	}
 	r.World.Player = novo
+	r.unlocked[0] = true
 	r.Travel(-1)
 	o := r.Objective()
 	if !o.HasTarget || o.Symbol != 'Ω' || r.World.Map.At(o.Target) != world.Portal {

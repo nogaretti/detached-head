@@ -5,7 +5,6 @@ import (
 	"image/color"
 	"math/rand/v2"
 	"path"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -32,6 +31,13 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 	overlay := g.overlay(view)
 	if g.run.OriginVisible() {
 		overlay[g.run.Origin] = cell{'◊', colOrigin}
+	}
+	if k, ok := g.run.KeyPos(); ok {
+		c := colOrigin
+		if (g.tick/15)%2 == 0 {
+			c = colStairs
+		}
+		overlay[k] = cell{'¤', c}
 	}
 	for _, m := range g.run.Monsters() {
 		overlay[m.Pos] = g.monsterCell(m)
@@ -133,10 +139,7 @@ func (g *Game) overlay(view dungeon.Rect) map[world.Pos]cell {
 		if !intersects(top, view) {
 			continue
 		}
-		c := colLabel
-		if r.Dir {
-			c = colDirLabel
-		}
+		c := g.plateColor(r)
 		name := []rune(roomName(r))
 		start, n := plateSpot(m, top, len(name))
 		for i := range n {
@@ -277,9 +280,19 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 		hpColor = colMonster
 	}
 	put(fmt.Sprintf("♥ %d/%d   ", r.HP, run.MaxHP), hpColor)
-	put("tempo ", colHUD)
-	put(strings.Repeat("●", r.Charges), colPortal)
-	put(strings.Repeat("○", run.MaxCharges-r.Charges)+"   ", colHUD)
+	if r.Era > 0 && !r.InReflog() {
+		if r.HasKey() {
+			put("hash ¤ ok   ", colOrigin)
+		} else {
+			put("hash ? ", colHUD)
+			n := len(r.Changed())
+			label := fmt.Sprintf("(%d modificados)   ", n)
+			if n == 1 {
+				label = "(1 modificado)   "
+			}
+			put(label, colModified)
+		}
+	}
 	if r.Paradox > 0 {
 		put(fmt.Sprintf("paradoxos %d   ", r.Paradox), colGlitch)
 	}
@@ -361,4 +374,21 @@ func (g *Game) drawStairsPrompt(dst *ebiten.Image, bottomRow int) {
 	y := float64(bottomRow-1) * g.cellH
 	g.box(dst, x-g.cellW, y-g.cellH*0.15, w+g.cellW*2, g.cellH*1.3, colBackground, 0.9)
 	g.print(dst, x, y, s, colStairs)
+}
+
+// amarelo = arquivo modificado (o hash pode estar nele), cinza = já vasculhado
+func (g *Game) plateColor(r dungeon.Room) color.Color {
+	switch {
+	case r.Dir:
+		return colDirLabel
+	case g.run.InFile() || g.run.InReflog() || g.run.Era == 0:
+		return colLabel
+	case g.run.HasKey():
+		return colLabel
+	case g.run.Checked(r.Path):
+		return colChecked
+	case g.run.IsChanged(r.Path):
+		return colModified
+	}
+	return colLabel
 }
