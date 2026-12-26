@@ -10,6 +10,8 @@ pelo tempo, commit por commit, até a origem do repositório no primeiro commit.
 go run . ~/algum/repo
 ```
 
+Ou joga no navegador: **https://nogaretti.github.io/detached-head/**
+
 ## Como o repo vira masmorra
 
 | no git | no jogo |
@@ -85,6 +87,20 @@ go run ./cmd/mapa -arquivo main.go ~/repo   # o interior de um arquivo
 go test ./...
 ```
 
+## Versão do navegador
+
+O navegador não tem como ler um repo do disco, então o `cmd/pack` empacota as eras e o conteúdo
+dos arquivos num `.pack` (gob + gzip, uns 150 KB pro próprio jogo). A versão web é o mesmo código
+compilado pra WebAssembly, que baixa o pacote com o `fetch()` do navegador.
+
+```
+go run ./cmd/pack -o meu.pack ~/repo     # empacota um repo
+go run . -pack meu.pack                  # joga o pacote no desktop
+scripts/build-web.sh ~/outro/repo        # monta o site em dist/
+```
+
+A cada push na `main`, um GitHub Action roda os testes, monta o site e publica no GitHub Pages.
+
 ## Por dentro
 
 - **Posição estável entre eras.** Antes de montar qualquer era, o gerador junta todos os arquivos que já existiram
@@ -107,6 +123,7 @@ go test ./...
 ```
 internal/
   history/   le o repo e divide em eras
+  pack/      empacota as eras pro navegador
   dungeon/   gera as masmorras e o reflog
   world/     mapa e movimento
   run/       estado da partida: viagem no tempo, combate, paradoxos
