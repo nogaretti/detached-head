@@ -72,6 +72,7 @@ O `git stash` é o jeito de passar sem mudar a história, mas não dá experiên
 | espaço | esperar um turno |
 | `,` `.` | passado / futuro |
 | m | minimapa |
+| `-` `=` | zoom |
 | esc | pausa |
 
 ## Rodando
@@ -101,6 +102,18 @@ scripts/build-web.sh ~/outro/repo        # monta o site em dist/
 
 A cada push na `main`, um GitHub Action roda os testes, monta o site e publica no GitHub Pages.
 
+## Arte
+
+Toda a arte é desenhada pixel a pixel no próprio código, em `internal/art`: cada sprite 16x16 é uma
+lista de strings, uma letra por pixel, numa paleta própria. O teste do pacote garante que todo
+desenho tem o tamanho certo e só usa cores da paleta.
+
+- você é um dev de capuz; os bugs são besouros com a cor da linguagem do arquivo (com chifres se o
+  arquivo for grande); o warning é um cone, o glitch é um Ж que se desmancha, o reflexo é você em vermelho
+- as paredes são geradas: blocos escuros com "linhas de código" de tracinhos coloridos com indentação
+- o logo da tela de título usa uma fonte em blocos 5x7 própria, e o fundo é um gráfico de commits animado
+- o texto usa a [bitmapfont](https://github.com/hajimehoshi/bitmapfont) (Apache 2.0)
+
 ## Por dentro
 
 - **Posição estável entre eras.** Antes de montar qualquer era, o gerador junta todos os arquivos que já existiram
@@ -124,6 +137,7 @@ A cada push na `main`, um GitHub Action roda os testes, monta o site e publica n
 internal/
   history/   le o repo e divide em eras
   pack/      empacota as eras pro navegador
+  art/       paleta, sprites e tiles desenhados no código
   dungeon/   gera as masmorras e o reflog
   world/     mapa e movimento
   run/       estado da partida: viagem no tempo, combate, paradoxos
