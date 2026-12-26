@@ -14,6 +14,8 @@ const (
 	Portal
 	StairsDown // entra num arquivo
 	StairsUp   // sai do arquivo
+	Gate       // portão do cofre, abre quando o puzzle é resolvido
+	VaultDoor  // porta do cofre dentro do arquivo
 )
 
 type Pos struct{ X, Y int }
@@ -49,7 +51,7 @@ func (m *Map) Set(p Pos, t Tile) {
 
 func (m *Map) Walkable(p Pos) bool {
 	t := m.At(p)
-	return t == Floor || t == Portal || t == StairsDown || t == StairsUp
+	return t == Floor || t == Portal || t == StairsDown || t == StairsUp || t == VaultDoor
 }
 
 // Nearest acha o tile andável mais perto de p, procurando em anéis até o raio maxR.
