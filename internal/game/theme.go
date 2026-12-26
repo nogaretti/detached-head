@@ -1,0 +1,16 @@
+package game
+
+import "image/color"
+
+func hex(v uint32) color.RGBA {
+	return color.RGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 0xff}
+}
+
+var (
+	colBackground = hex(0x0e0f14)
+	colFloor      = hex(0x2b2e3b)
+	colWall       = hex(0x5c6178)
+	colPlayer     = hex(0xf2c14e)
+	colHUD        = hex(0x8a90a8)
+	colHUDAccent  = hex(0xe8e9f0)
+)
