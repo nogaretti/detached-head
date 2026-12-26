@@ -19,6 +19,7 @@ const maxFileSize = 512 * 1024
 type File struct {
 	Path  string
 	Lines int
+	Hash  string // hash do blob, pra ler o conteúdo depois
 }
 
 // Era é uma "foto" do repositório num commit. Era 0 é a mais antiga.
@@ -30,18 +31,51 @@ type Era struct {
 	Files   []File
 }
 
-// LoadEras divide o histórico do HEAD em até n eras, sempre incluindo o primeiro e o último commit.
-func LoadEras(repoPath string, n int) ([]Era, error) {
+type Repo struct {
+	git *git.Repository
+}
+
+func Open(path string) (*Repo, error) {
+	repo, err := git.PlainOpenWithOptions(path, &git.PlainOpenOptions{DetectDotGit: true})
+	if err != nil {
+		return nil, fmt.Errorf("abrindo repo: %w", err)
+	}
+	return &Repo{git: repo}, nil
+}
+
+// LoadEras é o atalho pra Open + Eras.
+func LoadEras(path string, n int) ([]Era, error) {
+	r, err := Open(path)
+	if err != nil {
+		return nil, err
+	}
+	return r.Eras(n)
+}
+
+// Blob lê o conteúdo de um arquivo pelo hash.
+func (r *Repo) Blob(hash string) ([]byte, error) {
+	b, err := r.git.BlobObject(plumbing.NewHash(hash))
+	if err != nil {
+		return nil, err
+	}
+	if b.Size > maxFileSize {
+		return nil, errors.New("arquivo grande demais")
+	}
+	rd, err := b.Reader()
+	if err != nil {
+		return nil, err
+	}
+	defer rd.Close()
+	return io.ReadAll(rd)
+}
+
+// Eras divide o histórico do HEAD em até n eras, sempre incluindo o primeiro e o último commit.
+func (r *Repo) Eras(n int) ([]Era, error) {
 	if n < 2 {
 		return nil, errors.New("precisa de pelo menos 2 eras")
 	}
 
-	repo, err := git.PlainOpenWithOptions(repoPath, &git.PlainOpenOptions{DetectDotGit: true})
-	if err != nil {
-		return nil, fmt.Errorf("abrindo repo: %w", err)
-	}
-
-	commits, err := firstParentHistory(repo)
+	commits, err := firstParentHistory(r.git)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +158,7 @@ func readTree(c *object.Commit, cache map[plumbing.Hash]int) ([]File, error) {
 			n = countLines(f)
 			cache[f.Hash] = n
 		}
-		files = append(files, File{Path: f.Name, Lines: n})
+		files = append(files, File{Path: f.Name, Lines: n, Hash: f.Hash.String()})
 		return nil
 	})
 	return files, err

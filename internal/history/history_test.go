@@ -82,6 +82,19 @@ func TestLoadEras(t *testing.T) {
 	}
 }
 
+func TestBlob(t *testing.T) {
+	dir := fakeRepo(t, []map[string]string{{"main.go": "package main\n"}})
+	r, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eras, _ := r.Eras(2)
+	data, err := r.Blob(eras[0].Files[0].Hash)
+	if err != nil || string(data) != "package main\n" {
+		t.Errorf("blob = %q, %v", data, err)
+	}
+}
+
 func TestPoucosCommits(t *testing.T) {
 	eras, err := LoadEras(fakeRepo(t, []map[string]string{{"a": "1\n"}, {"b": "2\n"}}), 8)
 	if err != nil {
