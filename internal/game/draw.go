@@ -68,6 +68,7 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 	}
 	if !g.run.Over() {
 		g.drawObjective(screen)
+		g.drawHint(screen, rows)
 	}
 	g.drawHUD(screen, rows)
 	switch {

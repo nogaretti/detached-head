@@ -33,6 +33,11 @@ type Game struct {
 	tick       int
 	flash      int // frames restantes do efeito de viagem
 	overFrames int // frames desde que o jogo acabou (morte ou final)
+	playFrames int
+
+	hint      hint
+	hintLeft  int
+	hintsSeen map[string]bool
 
 	src          *text.GoTextFaceSource
 	face         *text.GoTextFace
@@ -80,6 +85,9 @@ func (g *Game) newRun() {
 	g.run = run.New(g.levels)
 	g.flash = flashFrames
 	g.overFrames = 0
+	g.playFrames = 0
+	g.hintLeft = 0
+	g.hintsSeen = map[string]bool{}
 	g.scene = scenePlay
 }
 
@@ -127,6 +135,8 @@ func (g *Game) Update() error {
 }
 
 func (g *Game) updatePlay() {
+	g.playFrames++
+	g.updateHints()
 	if backPressed() {
 		g.pauseMenu.cur, g.scene = 0, scenePause
 		return
