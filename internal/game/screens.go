@@ -15,7 +15,7 @@ type textLine struct {
 
 func (g *Game) stats() string {
 	r := g.run
-	return fmt.Sprintf("%d bugs eliminados · %d paradoxos · %d turnos", r.Kills, r.Paradox, r.World.Turn)
+	return fmt.Sprintf("%s · %d bugs eliminados · %d paradoxos · %d turnos", r.Rank(), r.Kills, r.Paradox, r.World.Turn)
 }
 
 func (g *Game) drawDeath(dst *ebiten.Image) {

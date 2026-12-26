@@ -169,13 +169,13 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	g.box(dst, px+g.cellW, y-g.cellH*0.4, pw-g.cellW*2, 1, colWall, 1)
 	g.print(dst, x, y, "@", colPlayer)
 	g.print(dst, x+g.cellW*2, y, "♥", colHP)
-	g.bar(dst, x+g.cellW*4, y, barW*0.6, r.HP, run.MaxHP, colHP)
+	g.bar(dst, x+g.cellW*4, y, barW*0.6, r.HP, r.MaxHP(), colHP)
 	fx := x + g.cellW*5 + barW*0.6
-	g.print(dst, fx, y, fmt.Sprintf("%d/%d   foco ", r.HP, run.MaxHP), colHUD)
-	fx += text.Advance(fmt.Sprintf("%d/%d   foco ", r.HP, run.MaxHP), g.face)
+	g.print(dst, fx, y, fmt.Sprintf("%d/%d   foco ", r.HP, r.MaxHP()), colHUD)
+	fx += text.Advance(fmt.Sprintf("%d/%d   foco ", r.HP, r.MaxHP()), g.face)
 	g.print(dst, fx, y, strings.Repeat("●", r.Foco), colPortal)
 	g.print(dst, fx+text.Advance(strings.Repeat("●", r.Foco), g.face), y,
-		strings.Repeat("○", run.MaxFoco-r.Foco), colHUD)
+		strings.Repeat("○", r.MaxFoco()-r.Foco), colHUD)
 	y += g.cellH * 1.5
 
 	if b.Done {

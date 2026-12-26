@@ -30,7 +30,7 @@ func TestBlameDaCritico(t *testing.T) {
 	}
 	hp := m.HP
 	r.Act(ActDebug)
-	if hp-m.HP < (playerAtk-1)*2 {
+	if hp-m.HP < (r.atk()-1)*2 {
 		t.Errorf("depois do blame o golpe devia ser critico, tirou %d", hp-m.HP)
 	}
 }
@@ -41,7 +41,7 @@ func TestRevertDesfazODano(t *testing.T) {
 	r.battle.Intent = Intent{Kind: IntentAttack}
 	r.Act(ActDebug)
 	hurt := r.HP
-	if hurt >= MaxHP {
+	if hurt >= r.MaxHP() {
 		t.Fatal("o bug devia ter acertado")
 	}
 	m.Atk = 0
@@ -57,7 +57,7 @@ func TestForceMachucaOsDois(t *testing.T) {
 	m.HP, m.MaxHP, m.Atk = 100, 100, 0
 	r.battle.Intent = Intent{Kind: IntentReplicate}
 	r.Act(ActForce)
-	if m.HP > 100-forceDamage+25 || r.HP != MaxHP-forceRecoil {
+	if m.HP > 100-forceDamage+25 || r.HP != r.MaxHP()-forceRecoil {
 		t.Errorf("force: bug=%d jogador=%d", m.HP, r.HP)
 	}
 }
@@ -107,12 +107,30 @@ func TestReflexoImita(t *testing.T) {
 		t.Fatal("o reflexo sempre imita")
 	}
 	r.Act(ActForce)
-	if r.HP != MaxHP-forceRecoil-forceDamage {
+	if r.HP != r.MaxHP()-forceRecoil-forceDamage {
 		t.Errorf("o reflexo devia devolver o --force: hp=%d", r.HP)
 	}
 	for _, a := range r.Actions() {
 		if a.Action == ActStash && a.Enabled {
 			t.Error("nao da pra dar stash no reflexo")
 		}
+	}
+}
+
+func TestPromocao(t *testing.T) {
+	r, m := fight(t, 2)
+	m.HP, m.MaxHP, m.Atk = 1, ranks[1].XP, 0
+	hpBefore := r.MaxHP()
+	r.Act(ActDebug)
+	if r.Rank() != "junior" || r.MaxHP() <= hpBefore {
+		t.Errorf("vencer um bug com %d de vida devia promover: %s, maxhp %d", m.MaxHP, r.Rank(), r.MaxHP())
+	}
+}
+
+func TestStashNaoDaXP(t *testing.T) {
+	r, _ := fight(t, 2)
+	r.Act(ActStash)
+	if r.XP != 0 {
+		t.Error("stash nao da experiencia")
 	}
 }

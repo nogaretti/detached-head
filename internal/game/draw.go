@@ -282,10 +282,11 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	}
 
 	hpColor := colHP
-	if r.HP*3 < run.MaxHP {
+	if r.HP*3 < r.MaxHP() {
 		hpColor = colMonster
 	}
-	put(fmt.Sprintf("♥ %d/%d   ", r.HP, run.MaxHP), hpColor)
+	put(fmt.Sprintf("♥ %d/%d   ", r.HP, r.MaxHP()), hpColor)
+	put(r.Rank()+"   ", colLabel)
 	if r.Era > 0 && !r.InReflog() {
 		if r.HasKey() {
 			put("hash ¤ ok   ", colOrigin)

@@ -28,7 +28,7 @@ func roomOf(l dungeon.Level, path string) dungeon.Room {
 
 func TestComecaNoHEAD(t *testing.T) {
 	r := New(levels(), nil)
-	if r.Era != 1 || r.HP != MaxHP || r.InReflog() {
+	if r.Era != 1 || r.HP != r.MaxHP() || r.InReflog() {
 		t.Errorf("estado inicial errado: era=%d hp=%d", r.Era, r.HP)
 	}
 }

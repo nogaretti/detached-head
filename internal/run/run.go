@@ -12,24 +12,24 @@ import (
 )
 
 const (
-	MaxHP      = 40
 	regenEvery = 16
-	playerAtk  = 5
 	maxLog     = 50
 	maxEchoes  = 10
 )
 
 type Run struct {
-	Levels  []dungeon.Level
-	Era     int
-	World   *world.World
-	HP      int
-	Foco    int
-	Dead    bool
-	Won     bool
-	Paradox int
-	Kills   int
-	Log     []string
+	Levels    []dungeon.Level
+	Era       int
+	World     *world.World
+	HP        int
+	Foco      int
+	Seniority int // índice em ranks
+	XP        int
+	Dead      bool
+	Won       bool
+	Paradox   int
+	Kills     int
+	Log       []string
 
 	// a origem fica dentro de OriginFile na era 0; Origin só é conhecido depois de entrar lá
 	OriginFile string
@@ -72,7 +72,7 @@ func New(levels []dungeon.Level, src Source) *Run {
 		Levels:   levels,
 		Era:      era,
 		World:    &world.World{Map: l.Map, Player: l.Start},
-		HP:       MaxHP,
+		HP:       ranks[0].HP,
 		Foco:     startFoco,
 		monsters: map[int][]*Monster{},
 		killedAt: map[string]int{},
@@ -292,10 +292,10 @@ func (r *Run) afterTurn() {
 
 // regenera vida e foco com o passar dos turnos
 func (r *Run) tick() {
-	if r.World.Turn%regenEvery == 0 && r.HP < MaxHP {
+	if r.World.Turn%regenEvery == 0 && r.HP < r.MaxHP() {
 		r.HP++
 	}
-	if r.World.Turn%focoEvery == 0 && r.Foco < MaxFoco {
+	if r.World.Turn%focoEvery == 0 && r.Foco < r.MaxFoco() {
 		r.Foco++
 	}
 }

@@ -119,6 +119,8 @@ var helpText = []textLine{
 	{"BATALHA", colOrigin},
 	{"esbarrar num bug abre a batalha. a intencao dele aparece antes da sua vez.", colHUD},
 	{"git blame, revert, --force e stash gastam foco ●. stash poupa o bug.", colHUD},
+	{"corrigir bugs da xp: estagiario -> junior -> pleno -> senior -> staff.", colHUD},
+	{"o stash nao da xp. poupar o passado tem um preco.", colHUD},
 	{"", nil},
 	{"CONTROLES", colOrigin},
 	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar luta", colHUD},

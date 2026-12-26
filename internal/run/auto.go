@@ -92,11 +92,11 @@ func (r *Run) AutoStep() bool {
 // Rest espera até curar ou aparecer perigo. Devolve quantos turnos passaram.
 func (r *Run) Rest() int {
 	n := 0
-	for ; n < maxRest && r.HP < MaxHP && !r.Danger() && !r.busy(); n++ {
+	for ; n < maxRest && r.HP < r.MaxHP() && !r.Danger() && !r.busy(); n++ {
 		r.Wait()
 	}
 	if n > 0 {
-		r.say("voce descansou %d turnos (♥ %d/%d).", n, r.HP, MaxHP)
+		r.say("voce descansou %d turnos (♥ %d/%d).", n, r.HP, r.MaxHP())
 	} else if r.Danger() {
 		r.say("nao da pra descansar com bug por perto.")
 	}
@@ -118,7 +118,7 @@ func (r *Run) pickHotfix() {
 	for i, h := range r.inside.hotfixes {
 		if h == r.World.Player {
 			r.inside.hotfixes = append(r.inside.hotfixes[:i], r.inside.hotfixes[i+1:]...)
-			heal := min(hotfixHP, MaxHP-r.HP)
+			heal := min(hotfixHP, r.MaxHP()-r.HP)
 			r.HP += heal
 			r.say("hotfix aplicado: +%d de vida.", heal)
 			return

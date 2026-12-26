@@ -3,7 +3,6 @@ package run
 import "fmt"
 
 const (
-	MaxFoco       = 5
 	startFoco     = 3
 	focoEvery     = 12 // turnos pra recuperar 1 de foco
 	maxBattleLog  = 5
@@ -160,7 +159,7 @@ func (r *Run) Act(a Action) {
 
 	switch a {
 	case ActDebug:
-		dmg := r.roll(playerAtk)
+		dmg := r.roll(r.atk())
 		if b.blamed {
 			dmg *= 2
 			b.blamed = false
@@ -174,7 +173,7 @@ func (r *Run) Act(a Action) {
 		b.say("git blame: %s. o proximo golpe e critico.", blameLine(m))
 	case ActRevert:
 		heal := b.lastHit + revertBonus
-		r.HP = min(MaxHP, r.HP+heal)
+		r.HP = min(r.MaxHP(), r.HP+heal)
 		b.say("git revert: voce recuperou %d de vida.", heal)
 		b.lastHit = 0
 	case ActForce:
@@ -264,9 +263,10 @@ func (r *Run) die() {
 
 func (r *Run) win(m *Monster) {
 	b := r.battle
-	r.Foco = min(MaxFoco, r.Foco+1)
+	r.Foco = min(r.MaxFoco(), r.Foco+1)
 	paradox := r.CreatesParadox(m)
 	r.kill(m)
+	r.gainXP(m.MaxHP)
 	b.Done = true
 	switch {
 	case m.ID == mirrorID:
@@ -274,7 +274,7 @@ func (r *Run) win(m *Monster) {
 	case paradox:
 		b.Result = fmt.Sprintf("%s corrigido. PARADOXO: o futuro mudou.", m.Name)
 	default:
-		b.Result = fmt.Sprintf("%s corrigido. +1 foco.", m.Name)
+		b.Result = fmt.Sprintf("%s corrigido. +1 foco, +%d xp.", m.Name, m.MaxHP)
 	}
 }
 

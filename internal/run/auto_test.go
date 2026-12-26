@@ -29,7 +29,7 @@ func TestAutoStepParaComPerigo(t *testing.T) {
 func TestDescansar(t *testing.T) {
 	r := New(threeEras(), nil)
 	r.HP = 10
-	if n := r.Rest(); n == 0 || r.HP != MaxHP {
+	if n := r.Rest(); n == 0 || r.HP != r.MaxHP() {
 		t.Errorf("descansou %d turnos e ficou com %d", n, r.HP)
 	}
 	m := setup(r, 2)
