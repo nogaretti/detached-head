@@ -57,24 +57,35 @@ func withQuit(items []menuItem) []menuItem {
 	return items
 }
 
-// draw desenha o menu centralizado a partir da linha y (em pixels)
+// drawMenu desenha os itens como botões, com o personagem do lado do escolhido
 func (g *Game) drawMenu(dst *ebiten.Image, m *menu, y float64) {
 	sw := float64(dst.Bounds().Dx())
 	widest := 0.0
 	for _, it := range m.items {
-		widest = max(widest, g.adv("> "+it.label))
+		widest = max(widest, g.adv(it.label))
 	}
-	x := (sw - widest) / 2
+	bw := widest + g.cellW*6
+	bh := g.cellH + g.ui*8
+	x := (sw - bw) / 2
 
 	for i, it := range m.items {
+		accent, fg := colPanelLight, colHUD
 		if i == m.cur {
-			g.print(dst, x, y, "> "+it.label, colPlayer)
-			if it.hint != "" {
-				g.print(dst, x+widest+g.cellW*2, y, it.hint, colHUD)
-			}
-		} else {
-			g.print(dst, x, y, "  "+it.label, colHUD)
+			accent, fg = colPlayer, colPlayer
 		}
-		y += g.cellH * 1.3
+		g.panel(dst, x, y, bw, bh, accent)
+		g.print(dst, x+(bw-g.adv(it.label))/2, y+g.ui*4, it.label, fg)
+		if i == m.cur {
+			s := g.cellH / 16
+			bob := 0.0
+			if (g.tick/20)%2 == 0 {
+				bob = -s
+			}
+			g.drawSprite(dst, g.art.Player, x-g.cellH-g.cellW, y+g.ui*4+bob, s, nil)
+			if it.hint != "" && x+bw+g.cellW+g.adv(it.hint) < sw {
+				g.print(dst, x+bw+g.cellW, y+g.ui*4, it.hint, colHUD)
+			}
+		}
+		y += bh + g.ui*4
 	}
 }

@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -55,45 +56,46 @@ func (g *Game) centered(dst *ebiten.Image, y float64, s string, c color.Color) {
 
 func (g *Game) drawTitle(dst *ebiten.Image) {
 	dst.Fill(colBackground)
+	g.drawGraph(dst)
 	sh := float64(dst.Bounds().Dy())
 	sw := float64(dst.Bounds().Dx())
-	y := sh*0.22 - g.cellH*2
 
-	// o logo tremendo de vez em quando, tipo glitch
-	jitter := 0.0
-	if g.tick%150 < 6 {
-		jitter = g.cellW * float64(g.tick%3-1)
-	}
-	if g.adv(logo[0]) < sw-g.cellW*2 {
-		for i, l := range logo {
-			c := colPortal
-			if i%2 == 1 {
-				c = colGlitch
-			}
-			g.print(dst, (sw-g.adv(l))/2+jitter, y, l, c)
-			y += g.cellH * 0.8
-		}
-	} else {
-		g.centered(dst, y, "D E T A C H E D   H E A D", colPortal)
-		y += g.cellH
-	}
+	block := math.Floor(sw / 52)
+	y := sh * 0.12
+	y += g.drawLogo(dst, "DETACHED", y, block) + block*2
+	y += g.drawLogo(dst, "HEAD", y, block*1.4) + g.cellH*1.5
 
-	y += g.cellH
 	g.centered(dst, y, "um roguelike dentro do histórico do git", colHUDAccent)
-	y += g.cellH * 2
+	y += g.cellH * 2.2
 
+	// cartão do repo
 	first, last := g.levels[0].Era, g.levels[len(g.levels)-1].Era
-	g.centered(dst, y, fmt.Sprintf("repo: %s", g.repoName), colLabel)
-	y += g.cellH
+	info := ""
 	if first.Hash != "" {
-		info := fmt.Sprintf("%d eras · de %s até %s", len(g.levels),
-			first.When.Format("02/01/2006"), last.When.Format("02/01/2006"))
-		g.centered(dst, y, info, colHUD)
+		info = fmt.Sprintf("%d eras · %s → %s", len(g.levels), first.When.Format("02/01/2006"), last.When.Format("02/01/2006"))
 	}
-	y += g.cellH * 3
+	cw := max(g.adv(info), g.adv("repo: "+g.repoName)) + g.cellW*4
+	g.panel(dst, (sw-cw)/2, y-g.ui*3, cw, g.cellH*2+g.ui*8, colLabel)
+	g.centered(dst, y+g.ui, "repo: "+g.repoName, colLabel)
+	g.centered(dst, y+g.ui+g.cellH, info, colHUD)
+	y += g.cellH*3 + g.ui*6
 
 	g.drawMenu(dst, &g.titleMenu, y)
-	g.centered(dst, sh-g.cellH*2, "setas/jk escolher · enter confirmar", colHUD)
+	g.drawKeysHint(dst, sh-g.cellH*2, [][2]string{{"↑↓", "escolher"}, {"ENTER", "confirmar"}})
+}
+
+// linha de teclas desenhadas no rodapé
+func (g *Game) drawKeysHint(dst *ebiten.Image, y float64, keys [][2]string) {
+	total := 0.0
+	for _, k := range keys {
+		total += g.adv(k[0]) + 4*g.ui + g.cellW + g.adv(k[1]) + g.cellW*3
+	}
+	x := (float64(dst.Bounds().Dx()) - total) / 2
+	for _, k := range keys {
+		x += g.keycap(dst, x, y, k[0]) + g.cellW
+		g.print(dst, x, y, k[1], colHUD)
+		x += g.adv(k[1]) + g.cellW*3
+	}
 }
 
 var helpText = []textLine{
@@ -160,7 +162,7 @@ func (g *Game) drawHelp(dst *ebiten.Image) {
 func (g *Game) drawPause(dst *ebiten.Image) {
 	g.tint(dst, colBackground, 0.8)
 	sh := float64(dst.Bounds().Dy())
-	y := sh/2 - g.cellH*4
-	g.centered(dst, y, "PAUSA", colOrigin)
-	g.drawMenu(dst, &g.pauseMenu, y+g.cellH*2)
+	y := sh/2 - g.cellH*6
+	g.printScaled(dst, (float64(dst.Bounds().Dx())-g.advScaled("PAUSA", 2))/2, y, "PAUSA", colOrigin, 2)
+	g.drawMenu(dst, &g.pauseMenu, y+g.cellH*3)
 }
