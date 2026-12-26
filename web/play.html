@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detached HEAD</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="play">
+  <div id="status">carregando o jogo...</div>
+
+  <script src="wasm_exec.js"></script>
+  <script>
+    const go = new Go();
+    const status = document.getElementById("status");
+
+    WebAssembly.instantiateStreaming(fetch("game.wasm"), go.importObject)
+      .then(result => go.run(result.instance))
+      .catch(err => {
+        status.textContent = "não deu pra abrir o jogo: " + err;
+      });
+  </script>
+</body>
+</html>

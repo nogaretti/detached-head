@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detached HEAD</title>
+  <meta name="description" content="Um roguelike onde a masmorra é o histórico de um repositório git.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<pre class="logo"> ___  ___ _____ _   ___ _  _ ___ ___    _  _ ___   _   ___
+|   \| __|_   _/_\ / __| || | __|   \  | || | __| /_\ |   \
+| |) | _|  | |/ _ \ (__| __ | _|| |) | | __ | _| / _ \| |) |
+|___/|___| |_/_/ \_\___|_||_|___|___/  |_||_|___/_/ \_\___/</pre>
+
+  <p class="tagline">um roguelike dentro do histórico do git.</p>
+  <p class="sub">pastas viram praças, arquivos viram salas, cada função do código vira uma câmara.
+    desça pelo tempo, commit por commit, até a origem do repositório.</p>
+
+  <h2>escolha um repositório</h2>
+  <div class="repos" id="repos"><p class="sub">carregando...</p></div>
+
+  <h2>como jogar</h2>
+  <ul class="how">
+    <li><b>objetivo</b> · volte até o primeiro commit e encontre a origem ◊</li>
+    <li><b>tempo</b> · <span class="k">,</span> volta uma era, mas precisa do hash ¤ do commit anterior,
+      escondido num dos arquivos que mudaram. <span class="k">.</span> avança</li>
+    <li><b>arquivos</b> · o <span class="k">&gt;</span> no meio da sala é a porta: <span class="k">enter</span> entra</li>
+    <li><b>batalha</b> · esbarre num bug. git blame, revert, --force e stash gastam foco</li>
+    <li><b>paradoxos</b> · corrigir um bug no passado muda o futuro</li>
+    <li><b>andar</b> · <span class="k">hjkl</span> / setas / wasd · <span class="k">t</span> vai sozinho até o objetivo ·
+      <span class="k">z</span> descansa · <span class="k">m</span> mapa · <span class="k">esc</span> pausa</li>
+  </ul>
+
+  <h2>com o seu repositório</h2>
+  <p class="sub">no navegador só dá pra jogar os repositórios empacotados aqui. pra jogar qualquer outro:</p>
+  <pre class="cmd">git clone https://github.com/nogaretti/detached-head
+cd detached-head
+go run . ~/caminho/do/seu/repo</pre>
+
+  <footer>
+    feito em Go com <a href="https://ebitengine.org">Ebitengine</a> e
+    <a href="https://github.com/go-git/go-git">go-git</a> ·
+    <a href="https://github.com/nogaretti/detached-head">código no GitHub</a>
+  </footer>
+</main>
+
+<script>
+  const fmt = d => d.split("-").reverse().join("/");
+
+  fetch("packs/index.json")
+    .then(r => r.json())
+    .then(list => {
+      const box = document.getElementById("repos");
+      box.innerHTML = "";
+      for (const p of list) {
+        const a = document.createElement("a");
+        a.className = "repo";
+        a.href = "play.html?repo=" + encodeURIComponent(p.name);
+        a.innerHTML = `<div class="name"></div>
+          <div class="meta">${p.eras} eras · ${p.files} arquivos</div>
+          <div class="meta">${fmt(p.first)} → ${fmt(p.last)}</div>
+          <span class="play">▸ jogar</span>`;
+        a.querySelector(".name").textContent = p.name;
+        box.appendChild(a);
+      }
+    })
+    .catch(() => {
+      document.getElementById("repos").innerHTML = '<p class="sub">não deu pra carregar a lista :(</p>';
+    });
+</script>
+</body>
+</html>

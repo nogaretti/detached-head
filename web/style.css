@@ -1,0 +1,110 @@
+:root {
+  --bg: #0e0f14;
+  --panel: #161821;
+  --line: #2b2e3b;
+  --text: #e8e9f0;
+  --dim: #8a90a8;
+  --teal: #4de1c1;
+  --gold: #f2c14e;
+  --red: #e5636f;
+  --purple: #c58fdb;
+  --blue: #7f9cd8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "JetBrains Mono", "Go Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+a { color: var(--teal); }
+
+main {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 48px 16px 64px;
+}
+
+.logo {
+  color: var(--teal);
+  font-size: clamp(6px, 1.55vw, 14px);
+  line-height: 1.15;
+  margin: 0 0 16px;
+  overflow: hidden;
+}
+
+.tagline { font-size: 1.15em; margin: 0 0 6px; }
+.sub { color: var(--dim); margin: 0 0 40px; }
+
+h2 {
+  color: var(--gold);
+  font-size: 1em;
+  font-weight: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 40px 0 14px;
+}
+
+.repos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.repo {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 16px 18px;
+  text-decoration: none;
+  color: var(--text);
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.repo:hover, .repo:focus-visible {
+  border-color: var(--teal);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.repo .name { color: var(--blue); font-size: 1.1em; }
+.repo .meta { color: var(--dim); font-size: 0.9em; }
+.repo .play { color: var(--gold); margin-top: 10px; display: block; }
+
+ul.how { padding-left: 0; list-style: none; margin: 0; }
+ul.how li { margin: 4px 0; }
+ul.how b { color: var(--gold); font-weight: normal; }
+.k { color: var(--teal); }
+
+pre.cmd {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  color: var(--text);
+}
+
+footer { color: var(--dim); margin-top: 56px; font-size: 0.9em; }
+
+/* tela do jogo */
+body.play { overflow: hidden; height: 100vh; }
+
+#status {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--dim);
+  pointer-events: none;
+}
+
+#status:empty { display: none; }

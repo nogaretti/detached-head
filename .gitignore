@@ -2,3 +2,4 @@
 /detached-head
 *.wasm
 *.pack
+dist/
