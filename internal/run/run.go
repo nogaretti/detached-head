@@ -13,7 +13,7 @@ import (
 
 const (
 	MaxHP      = 40
-	regenEvery = 8
+	regenEvery = 16
 	playerAtk  = 5
 	maxLog     = 50
 	maxEchoes  = 10

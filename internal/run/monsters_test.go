@@ -23,7 +23,7 @@ func setup(r *Run, era int) *Monster {
 	r.Era = era
 	r.World.Map = r.Levels[era].Map
 	room := roomOf(r.Levels[era], "core.go")
-	m := newBug(room)
+	m := newBug(room, 0)
 	r.monsters[era] = []*Monster{m}
 	r.World.Player = m.Pos.Add(world.Left)
 	return m
@@ -37,7 +37,7 @@ func coreWithBug(r *Run, era int) *interior {
 			return it
 		}
 	}
-	bug := newBug(roomOf(r.Levels[era], "core.go"))
+	bug := newBug(roomOf(r.Levels[era], "core.go"), 0)
 	bug.Pos = biggest(it.level).Rect.Center()
 	it.monsters = append(it.monsters, bug)
 	return it
@@ -52,15 +52,38 @@ func hasCoreBug(it *interior) bool {
 	return false
 }
 
-func TestBugMaisForteNoFuturo(t *testing.T) {
+func TestArquivoMaiorBugMaisForte(t *testing.T) {
 	ls := threeEras()
-	old := newBug(roomOf(ls[0], "core.go"))
-	now := newBug(roomOf(ls[2], "core.go"))
-	if old.MaxHP >= now.MaxHP || old.Atk > now.Atk {
-		t.Errorf("no passado o bug devia ser mais fraco: %d/%d vs %d/%d", old.MaxHP, old.Atk, now.MaxHP, now.Atk)
+	small := newBug(roomOf(ls[0], "core.go"), 0)
+	big := newBug(roomOf(ls[2], "core.go"), 0)
+	if small.MaxHP >= big.MaxHP || small.Atk > big.Atk {
+		t.Errorf("arquivo maior devia ter bug mais forte: %d/%d vs %d/%d", small.MaxHP, small.Atk, big.MaxHP, big.Atk)
 	}
-	if now.Glyph != 'G' || old.Glyph != 'g' {
-		t.Errorf("glyphs = %c e %c, esperava g e G", old.Glyph, now.Glyph)
+	if big.Glyph != 'G' || small.Glyph != 'g' {
+		t.Errorf("glyphs = %c e %c, esperava g e G", small.Glyph, big.Glyph)
+	}
+}
+
+func TestBugLegadoEMaisTeimoso(t *testing.T) {
+	room := roomOf(threeEras()[1], "core.go")
+	head, legacy := newBug(room, 0), newBug(room, 6)
+	if legacy.MaxHP <= head.MaxHP || legacy.Atk <= head.Atk {
+		t.Errorf("o mesmo bug 6 eras pra tras devia ser mais forte: %d/%d vs %d/%d",
+			legacy.MaxHP, legacy.Atk, head.MaxHP, head.Atk)
+	}
+}
+
+func TestHashSempreTemGuarda(t *testing.T) {
+	r := New(threeEras(), nil)
+	it := r.interiorFor(2, r.keyFile[2])
+	found := false
+	for _, m := range it.monsters {
+		if m.ID == r.keyFile[2] {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("o arquivo com o hash devia ter um bug guardando")
 	}
 }
 

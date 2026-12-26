@@ -121,6 +121,7 @@ func biggest(l dungeon.Level) dungeon.Room {
 
 func (r *Run) populate(it *interior) {
 	home := biggest(it.level)
+	age := len(r.Levels) - 1 - it.era
 	// em arquivo pequeno o centro da câmara pode ser onde o jogador aparece
 	spot := home.Rect.Center()
 	if spot == it.level.Start || spot == it.level.Stairs {
@@ -130,9 +131,10 @@ func (r *Run) populate(it *interior) {
 	if it.era == 0 && it.file == r.OriginFile {
 		r.Origin = spot
 		it.monsters = append(it.monsters, mirror(spot))
-	} else if file, ok := r.fileIn(it.era, it.file); ok && hasBug(file) {
+	} else if file, ok := r.fileIn(it.era, it.file); ok && (hasBug(file) || r.keyFile[it.era] == it.file) {
+		// o arquivo que guarda o hash sempre tem bug, a não ser que um paradoxo tenha apagado ele
 		if at, dead := r.killedAt[it.file]; !dead || at > it.era {
-			bug := newBug(file)
+			bug := newBug(file, age)
 			bug.Pos = spot
 			it.monsters = append(it.monsters, bug)
 		}
@@ -145,6 +147,6 @@ func (r *Run) populate(it *interior) {
 		if entrance || sec.Label == home.Label || hashOf("warn:"+it.file+"#"+sec.Label)%3 != 0 {
 			continue
 		}
-		it.monsters = append(it.monsters, newWarning(it.file, sec))
+		it.monsters = append(it.monsters, newWarning(it.file, sec, age))
 	}
 }

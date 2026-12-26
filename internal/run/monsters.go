@@ -43,22 +43,23 @@ func hasBug(f dungeon.Room) bool {
 	return int(hashOf("bug:"+f.Path)%100) < chance
 }
 
-func newBug(f dungeon.Room) *Monster {
+// age é quantas eras pra trás do HEAD o bug tá: bug legado é mais teimoso
+func newBug(f dungeon.Room, age int) *Monster {
 	name := path.Base(f.Path)
-	hp := min(2+f.Lines/30, 24)
+	hp := min(4+f.Lines/30, 22) + 2*age
 	return &Monster{
 		ID:    f.Path,
 		Name:  name,
 		Glyph: glyphFor(name, f.Lines),
 		HP:    hp,
 		MaxHP: hp,
-		Atk:   min(1+f.Lines/400, 4),
+		Atk:   min(1+f.Lines/400, 3) + age/3,
 		Pos:   f.Rect.Center(),
 	}
 }
 
-func newWarning(file string, sec dungeon.Room) *Monster {
-	hp := min(3+sec.Lines/20, 10)
+func newWarning(file string, sec dungeon.Room, age int) *Monster {
+	hp := min(3+sec.Lines/20, 10) + age
 	return &Monster{
 		ID:      "warn:" + file + "#" + sec.Label,
 		Name:    "warning em " + sec.Label,
