@@ -43,6 +43,10 @@ type Game struct {
 	showMap bool
 	mm      minimapCache
 
+	battleCur int
+	shake     int
+	bigFace   *text.GoTextFace
+
 	src          *text.GoTextFaceSource
 	face         *text.GoTextFace
 	scale        float64
@@ -82,6 +86,7 @@ func (g *Game) setScale(s float64) {
 	}
 	g.scale = s
 	g.face = &text.GoTextFace{Source: g.src, Size: fontSize * s}
+	g.bigFace = &text.GoTextFace{Source: g.src, Size: fontSize * 4 * s}
 	g.cellW = math.Ceil(text.Advance("M", g.face))
 	g.cellH = math.Ceil(fontSize * 1.25 * s)
 }
@@ -100,6 +105,9 @@ func (g *Game) Update() error {
 	g.tick++
 	if g.flash > 0 {
 		g.flash--
+	}
+	if g.shake > 0 {
+		g.shake--
 	}
 
 	switch g.scene {
@@ -149,7 +157,7 @@ func (g *Game) updatePlay() {
 		}
 		return
 	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyM) {
+	if inpututil.IsKeyJustPressed(ebiten.KeyM) && g.run.Battle() == nil {
 		g.showMap = true
 		return
 	}
@@ -163,6 +171,11 @@ func (g *Game) updatePlay() {
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
 			g.newRun()
 		}
+		return
+	}
+
+	if b := g.run.Battle(); b != nil {
+		g.updateBattle(b)
 		return
 	}
 

@@ -115,8 +115,12 @@ var helpText = []textLine{
 	{"matar um bug no passado apaga ele do futuro, mas cria um paradoxo.", colHUD},
 	{"paradoxos viram glitches Ж nas eras seguintes. escolha bem.", colHUD},
 	{"", nil},
+	{"BATALHA", colOrigin},
+	{"esbarrar num bug abre a batalha. a intencao dele aparece antes da sua vez.", colHUD},
+	{"git blame, revert, --force e stash gastam foco ●. stash poupa o bug.", colHUD},
+	{"", nil},
 	{"CONTROLES", colOrigin},
-	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar ataca", colHUD},
+	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar luta", colHUD},
 	{"enter usa escada · espaco espera · m mapa · esc pausa", colHUD},
 }
 

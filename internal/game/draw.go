@@ -76,12 +76,15 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 		g.drawMinimap(screen)
 		return
 	}
-	if !g.run.Over() {
+	if !g.run.Over() && g.run.Battle() == nil {
 		g.drawObjective(screen)
 		g.drawStairsPrompt(screen, rows)
 		g.drawHint(screen, rows)
 	}
 	g.drawHUD(screen, rows)
+	if b := g.run.Battle(); b != nil && !g.run.Dead {
+		g.drawBattle(screen, b)
+	}
 	switch {
 	case g.run.Won:
 		g.drawEnding(screen)
