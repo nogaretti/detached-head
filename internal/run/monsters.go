@@ -18,16 +18,17 @@ const (
 	bigFileLines = 400
 )
 
-// Monster é o bug que mora num arquivo. Glitch são os monstros que nascem dos paradoxos.
+// Monster é o bug que mora num arquivo. Glitch são os que nascem dos paradoxos, Warning são os fracos.
 type Monster struct {
-	ID     string // caminho do arquivo, ou "paradoxo#N"
-	Name   string
-	Glyph  rune
-	HP     int
-	MaxHP  int
-	Atk    int
-	Pos    world.Pos
-	Glitch bool
+	ID      string // caminho do arquivo, "paradoxo#N" ou "warn:arquivo#secao"
+	Name    string
+	Glyph   rune
+	HP      int
+	MaxHP   int
+	Atk     int
+	Pos     world.Pos
+	Glitch  bool
+	Warning bool
 }
 
 func hashOf(s string) uint64 {
@@ -44,14 +45,29 @@ func hasBug(f dungeon.Room) bool {
 
 func newBug(f dungeon.Room) *Monster {
 	name := path.Base(f.Path)
+	hp := min(2+f.Lines/30, 30)
 	return &Monster{
 		ID:    f.Path,
 		Name:  name,
 		Glyph: glyphFor(name, f.Lines),
-		HP:    min(2+f.Lines/30, 30),
-		MaxHP: min(2+f.Lines/30, 30),
+		HP:    hp,
+		MaxHP: hp,
 		Atk:   min(1+f.Lines/250, 6),
 		Pos:   f.Rect.Center(),
+	}
+}
+
+func newWarning(file string, sec dungeon.Room) *Monster {
+	hp := min(3+sec.Lines/20, 10)
+	return &Monster{
+		ID:      "warn:" + file + "#" + sec.Label,
+		Name:    "warning em " + sec.Label,
+		Glyph:   '~',
+		HP:      hp,
+		MaxHP:   hp,
+		Atk:     1 + min(sec.Lines/60, 1),
+		Pos:     sec.Rect.Center(),
+		Warning: true,
 	}
 }
 
@@ -71,10 +87,13 @@ func glyphFor(name string, lines int) rune {
 	return r
 }
 
-// Monsters são os monstros da era atual. No reflog não tem.
+// Monsters são os monstros do lugar atual. No reflog não tem.
 func (r *Run) Monsters() []*Monster {
-	if r.reflog != nil {
+	switch {
+	case r.reflog != nil:
 		return nil
+	case r.inside != nil:
+		return r.inside.monsters
 	}
 	return r.monsters[r.Era]
 }
@@ -88,27 +107,10 @@ func (r *Run) monsterAt(p world.Pos) *Monster {
 	return nil
 }
 
-// ensureEra cria os monstros de uma era na primeira visita e põe os glitches dos paradoxos novos.
+// ensureEra põe os glitches dos paradoxos novos no mapa da era.
+// Os bugs de arquivo moram dentro dos arquivos (ver populate).
 func (r *Run) ensureEra(e int) {
 	lvl := &r.Levels[e]
-	if _, ok := r.monsters[e]; !ok {
-		var list []*Monster
-		for _, room := range lvl.Rooms {
-			if room.Dir || !hasBug(room) || (e == 0 && room.Rect.Center() == r.Origin) {
-				continue
-			}
-			if at, dead := r.killedAt[room.Path]; dead && at <= e {
-				continue
-			}
-			list = append(list, newBug(room))
-		}
-		if e == 0 {
-			list = append(list, mirror(r.Origin))
-		}
-		r.monsters[e] = list
-	}
-
-	// cada paradoxo criado antes dessa era vira um glitch nela
 	need := 0
 	for _, at := range r.paradoxes {
 		if at < e {
@@ -130,7 +132,7 @@ func (r *Run) randomFloor(lvl *dungeon.Level) (world.Pos, bool) {
 	for range 50 {
 		room := lvl.Rooms[r.rng.IntN(len(lvl.Rooms))]
 		p := world.Pos{X: room.Rect.X + r.rng.IntN(room.Rect.W), Y: room.Rect.Y + r.rng.IntN(room.Rect.H)}
-		if p != r.World.Player && r.monsterAt(p) == nil && lvl.Map.Walkable(p) {
+		if p != r.World.Player && r.monsterAt(p) == nil && lvl.Map.At(p) == world.Floor {
 			return p, true
 		}
 	}
@@ -151,29 +153,47 @@ func (r *Run) attack(m *Monster) {
 	r.kill(m)
 }
 
+func remove(list []*Monster, m *Monster) []*Monster {
+	for i, x := range list {
+		if x == m {
+			return append(list[:i], list[i+1:]...)
+		}
+	}
+	return list
+}
+
 func (r *Run) kill(m *Monster) {
 	r.Kills++
-	r.removeFrom(r.Era, m)
+	if r.inside != nil {
+		r.inside.monsters = remove(r.inside.monsters, m)
+	} else {
+		r.monsters[r.Era] = remove(r.monsters[r.Era], m)
+	}
 
-	if m.Glitch {
+	switch {
+	case m.Glitch:
 		r.say("o paradoxo se desfez.")
 		return
-	}
-	if m.ID == mirrorID {
+	case m.Warning:
+		r.say("%s resolvido.", m.Name)
+		return
+	case m.ID == mirrorID:
 		r.Paradox++
 		r.say("o reflexo se desfez. a origem ta livre.")
 		return
 	}
 
-	// matar no passado apaga o bug dessa era em diante
+	// matar no passado apaga o bug desse arquivo dessa era em diante
 	if at, ok := r.killedAt[m.ID]; !ok || r.Era < at {
 		r.killedAt[m.ID] = r.Era
 	}
 	for e := r.Era + 1; e < len(r.Levels); e++ {
-		for _, other := range r.monsters[e] {
-			if other.ID == m.ID {
-				r.removeFrom(e, other)
-				break
+		if it, ok := r.interiors[interiorKey(e, m.ID)]; ok {
+			for _, other := range it.monsters {
+				if other.ID == m.ID {
+					it.monsters = remove(it.monsters, other)
+					break
+				}
 			}
 		}
 	}
@@ -185,16 +205,6 @@ func (r *Run) kill(m *Monster) {
 	r.Paradox++
 	r.paradoxes = append(r.paradoxes, r.Era)
 	r.say("PARADOXO: %s nunca teve esse bug. o futuro mudou.", m.Name)
-}
-
-func (r *Run) removeFrom(e int, m *Monster) {
-	list := r.monsters[e]
-	for i, x := range list {
-		if x == m {
-			r.monsters[e] = append(list[:i], list[i+1:]...)
-			return
-		}
-	}
 }
 
 // cada monstro acordado anda na direção do jogador ou ataca se tiver do lado
@@ -228,11 +238,25 @@ func (r *Run) step(m *Monster, sx, sy int) {
 			continue
 		}
 		next := m.Pos.Add(d)
-		if r.World.Map.Walkable(next) && next != r.World.Player && r.monsterAt(next) == nil {
+		if r.World.Map.At(next) == world.Floor && next != r.World.Player && r.monsterAt(next) == nil {
 			m.Pos = next
 			return
 		}
 	}
+}
+
+// Corruption é quantos paradoxos do passado afetam a era atual.
+func (r *Run) Corruption() int {
+	if r.reflog != nil {
+		return 0
+	}
+	n := 0
+	for _, at := range r.paradoxes {
+		if at < r.Era {
+			n++
+		}
+	}
+	return n
 }
 
 func abs(n int) int {
@@ -250,18 +274,4 @@ func sign(n int) int {
 		return -1
 	}
 	return 0
-}
-
-// Corruption é quantos paradoxos do passado afetam a era atual.
-func (r *Run) Corruption() int {
-	if r.reflog != nil {
-		return 0
-	}
-	n := 0
-	for _, at := range r.paradoxes {
-		if at < r.Era {
-			n++
-		}
-	}
-	return n
 }

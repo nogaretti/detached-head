@@ -11,12 +11,12 @@ const (
 	mirrorID  = "origem"
 )
 
-// a origem fica na sala do maior arquivo do primeiro commit, onde o primeiro bug nasceu
-func findOrigin(first dungeon.Level) world.Pos {
-	best, lines := first.Start, -1
+// a origem fica dentro do maior arquivo do primeiro commit, onde o primeiro bug nasceu
+func originFile(first dungeon.Level) string {
+	best, lines := "", -1
 	for _, r := range first.Rooms {
 		if !r.Dir && r.Lines > lines {
-			best, lines = r.Rect.Center(), r.Lines
+			best, lines = r.Path, r.Lines
 		}
 	}
 	return best
@@ -27,8 +27,15 @@ func mirror(at world.Pos) *Monster {
 	return &Monster{ID: mirrorID, Name: "???", Glyph: '@', HP: mirrorHP, MaxHP: mirrorHP, Atk: mirrorAtk, Pos: at}
 }
 
+// OriginVisible diz se o jogador tá dentro do arquivo da origem, na gênese.
 func (r *Run) OriginVisible() bool {
-	return r.reflog == nil && r.Era == 0
+	return r.inside != nil && r.inside.era == 0 && r.inside.file == r.OriginFile
+}
+
+// OriginDoor é onde fica a escada do arquivo da origem no mapa da gênese.
+func (r *Run) OriginDoor() (world.Pos, bool) {
+	room, ok := r.fileIn(0, r.OriginFile)
+	return room.Rect.Center(), ok
 }
 
 func (r *Run) checkOrigin() {

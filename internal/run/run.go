@@ -29,14 +29,22 @@ type Run struct {
 	HP      int
 	Dead    bool
 	Won     bool
-	Origin  world.Pos // onde fica a origem na era 0
 	Paradox int
 	Kills   int
 	Log     []string
 
+	// a origem fica dentro de OriginFile na era 0; Origin só é conhecido depois de entrar lá
+	OriginFile string
+	Origin     world.Pos
+
 	reflog     *dungeon.Level // != nil quando o jogador tá no reflog
 	reflogExit world.Pos
 	back       world.Pos // onde ele caiu, pra voltar perto quando sair
+
+	src       Source
+	inside    *interior // != nil quando o jogador tá dentro de um arquivo
+	door      world.Pos // a escada por onde ele entrou
+	interiors map[string]*interior
 
 	monsters  map[int][]*Monster
 	killedAt  map[string]int // arquivo -> primeira era em que o bug dele morreu
@@ -45,8 +53,8 @@ type Run struct {
 	rng       *rand.Rand
 }
 
-// New começa no HEAD (a última era).
-func New(levels []dungeon.Level) *Run {
+// New começa no HEAD (a última era). src pode ser nil (os arquivos ficam vazios por dentro).
+func New(levels []dungeon.Level, src Source) *Run {
 	era := len(levels) - 1
 	l := levels[era]
 	seed := hashOf(l.Era.Hash)
@@ -60,17 +68,23 @@ func New(levels []dungeon.Level) *Run {
 		killedAt: map[string]int{},
 		glitches: map[int]int{},
 		rng:      rand.New(rand.NewPCG(seed, seed>>1)),
-		Origin:   findOrigin(levels[0]),
+
+		OriginFile: originFile(levels[0]),
+		src:        src,
+		interiors:  map[string]*interior{},
 	}
 	r.ensureEra(era)
-	r.say("detached HEAD. ache a origem no primeiro commit. , volta no tempo.")
+	r.say("detached HEAD. desca ate o primeiro commit e ache a origem.")
 	return r
 }
 
 // Level é o mapa onde o jogador tá agora (a era atual ou o reflog).
 func (r *Run) Level() *dungeon.Level {
-	if r.reflog != nil {
+	switch {
+	case r.reflog != nil:
 		return r.reflog
+	case r.inside != nil:
+		return &r.inside.level
 	}
 	return &r.Levels[r.Era]
 }
@@ -127,6 +141,9 @@ func (r *Run) Travel(dir int) bool {
 		return false
 	case r.reflog != nil:
 		r.say("o tempo nao corre no reflog. ache o portal.")
+		return false
+	case r.inside != nil:
+		r.say("saia do arquivo pra viajar: volte na escada < e aperte enter.")
 		return false
 	case target < 0:
 		r.say("nao existe nada antes do primeiro commit.")

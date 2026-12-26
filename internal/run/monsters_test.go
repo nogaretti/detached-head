@@ -8,15 +8,17 @@ import (
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
-// 3 eras com o mesmo arquivo crescendo
+// core.go cresce nas 3 eras; main.go é o maior da era 0, então a origem fica nele
 func threeEras() []dungeon.Level {
 	era := func(h string, lines int) history.Era {
-		return history.Era{Hash: h, Message: h, Files: []history.File{{Path: "core.go", Lines: lines}}}
+		return history.Era{Hash: h, Message: h, Files: []history.File{
+			{Path: "core.go", Lines: lines}, {Path: "main.go", Lines: 500},
+		}}
 	}
 	return dungeon.Build([]history.Era{era("era0aaaaaa", 30), era("era1bbbbbb", 300), era("era2cccccc", 900)})
 }
 
-// coloca um bug do core.go na era e o jogador do lado dele
+// coloca um bug do core.go no mapa da era e o jogador do lado dele
 func setup(r *Run, era int) *Monster {
 	r.Era = era
 	r.World.Map = r.Levels[era].Map
@@ -25,6 +27,29 @@ func setup(r *Run, era int) *Monster {
 	r.monsters[era] = []*Monster{m}
 	r.World.Player = m.Pos.Add(world.Left)
 	return m
+}
+
+// garante que o interior do core.go na era tem o bug dele
+func coreWithBug(r *Run, era int) *interior {
+	it := r.interiorFor(era, "core.go")
+	for _, m := range it.monsters {
+		if m.ID == "core.go" {
+			return it
+		}
+	}
+	bug := newBug(roomOf(r.Levels[era], "core.go"))
+	bug.Pos = biggest(it.level).Rect.Center()
+	it.monsters = append(it.monsters, bug)
+	return it
+}
+
+func hasCoreBug(it *interior) bool {
+	for _, m := range it.monsters {
+		if m.ID == "core.go" {
+			return true
+		}
+	}
+	return false
 }
 
 func TestBugMaisForteNoFuturo(t *testing.T) {
@@ -40,7 +65,7 @@ func TestBugMaisForteNoFuturo(t *testing.T) {
 }
 
 func TestAtacarEsbarrando(t *testing.T) {
-	r := New(threeEras())
+	r := New(threeEras(), nil)
 	m := setup(r, 2)
 	hp := m.HP
 	r.Move(world.Right)
@@ -53,26 +78,34 @@ func TestAtacarEsbarrando(t *testing.T) {
 }
 
 func TestMatarNoPassadoMudaOFuturo(t *testing.T) {
-	r := New(threeEras())
-	r.ensureEra(1)
-	r.monsters[1] = append(r.monsters[1], newBug(roomOf(r.Levels[1], "core.go")))
-	r.monsters[2] = append(r.monsters[2], newBug(roomOf(r.Levels[2], "core.go")))
+	r := New(threeEras(), nil)
+	coreWithBug(r, 1)
+	coreWithBug(r, 2)
 
-	m := setup(r, 0)
-	r.kill(m)
+	r.Era = 0
+	r.inside = coreWithBug(r, 0)
+	for _, m := range r.inside.monsters {
+		if m.ID == "core.go" {
+			r.kill(m)
+			break
+		}
+	}
+	r.inside = nil
 
 	for e := 1; e <= 2; e++ {
-		for _, x := range r.monsters[e] {
-			if x.ID == "core.go" {
-				t.Errorf("era %d ainda tem o bug do core.go", e)
-			}
+		if hasCoreBug(r.interiors[interiorKey(e, "core.go")]) {
+			t.Errorf("era %d ainda tem o bug do core.go", e)
 		}
+	}
+	delete(r.interiors, interiorKey(2, "core.go"))
+	if hasCoreBug(r.interiorFor(2, "core.go")) {
+		t.Error("interior gerado depois do paradoxo nao pode ter o bug")
 	}
 	if r.Paradox != 1 {
 		t.Errorf("matar no passado devia criar 1 paradoxo, criou %d", r.Paradox)
 	}
 
-	// as eras depois do paradoxo ganham um glitch
+	// as eras depois do paradoxo ganham um glitch no mapa
 	r.ensureEra(2)
 	glitch := 0
 	for _, x := range r.monsters[2] {
@@ -86,7 +119,7 @@ func TestMatarNoPassadoMudaOFuturo(t *testing.T) {
 }
 
 func TestMatarNoHEADNaoCriaParadoxo(t *testing.T) {
-	r := New(threeEras())
+	r := New(threeEras(), nil)
 	m := setup(r, 2)
 	r.kill(m)
 	if r.Paradox != 0 {
@@ -95,7 +128,7 @@ func TestMatarNoHEADNaoCriaParadoxo(t *testing.T) {
 }
 
 func TestMorrer(t *testing.T) {
-	r := New(threeEras())
+	r := New(threeEras(), nil)
 	m := setup(r, 2)
 	m.HP, m.MaxHP, m.Atk = 999, 999, 50
 	r.Wait()
@@ -110,7 +143,7 @@ func TestMorrer(t *testing.T) {
 }
 
 func TestMonstroPersegue(t *testing.T) {
-	r := New(threeEras())
+	r := New(threeEras(), nil)
 	m := setup(r, 2)
 	m.Atk = 0
 	start := m.Pos

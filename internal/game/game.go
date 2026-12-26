@@ -22,6 +22,7 @@ const (
 
 type Game struct {
 	levels   []dungeon.Level
+	files    run.Source
 	repoName string
 	run      *run.Run
 
@@ -49,7 +50,7 @@ type Game struct {
 	pixel        *ebiten.Image
 }
 
-func New(levels []dungeon.Level, repoName string) (*Game, error) {
+func New(levels []dungeon.Level, files run.Source, repoName string) (*Game, error) {
 	if len(levels) == 0 {
 		return nil, errors.New("nenhuma era pra jogar")
 	}
@@ -63,6 +64,7 @@ func New(levels []dungeon.Level, repoName string) (*Game, error) {
 
 	g := &Game{
 		levels:    levels,
+		files:     files,
 		repoName:  repoName,
 		titleMenu: titleMenu(),
 		pauseMenu: pauseMenu(),
@@ -85,7 +87,7 @@ func (g *Game) setScale(s float64) {
 }
 
 func (g *Game) newRun() {
-	g.run = run.New(g.levels)
+	g.run = run.New(g.levels, g.files)
 	g.flash = flashFrames
 	g.overFrames = 0
 	g.playFrames = 0

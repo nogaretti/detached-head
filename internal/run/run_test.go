@@ -27,14 +27,14 @@ func roomOf(l dungeon.Level, path string) dungeon.Room {
 }
 
 func TestComecaNoHEAD(t *testing.T) {
-	r := New(levels())
+	r := New(levels(), nil)
 	if r.Era != 1 || r.Charges != MaxCharges || r.InReflog() {
 		t.Errorf("estado inicial errado: era=%d cargas=%d", r.Era, r.Charges)
 	}
 }
 
 func TestViagemMantemPosicao(t *testing.T) {
-	r := New(levels())
+	r := New(levels(), nil)
 	r.World.Player = r.Levels[1].Start // a raiz existe nas duas eras
 
 	if !r.Travel(-1) {
@@ -52,7 +52,7 @@ func TestViagemMantemPosicao(t *testing.T) {
 }
 
 func TestCaiNoReflogEVolta(t *testing.T) {
-	r := New(levels())
+	r := New(levels(), nil)
 	novo := roomOf(r.Levels[1], "lib/novo.go").Rect.Center()
 	if r.Levels[0].Map.Walkable(novo) {
 		t.Skip("a sala nova coincidiu com chao no passado, teste nao se aplica")
@@ -98,7 +98,7 @@ func portal(t *testing.T, m *world.Map) world.Pos {
 }
 
 func TestCargasAcabamERecarregam(t *testing.T) {
-	r := New(levels())
+	r := New(levels(), nil)
 	r.World.Player = r.Levels[1].Start
 	for range MaxCharges {
 		r.Travel(-1)

@@ -1,0 +1,146 @@
+package run
+
+import (
+	"fmt"
+
+	"github.com/nogaretti/detached-head/internal/dungeon"
+	"github.com/nogaretti/detached-head/internal/world"
+)
+
+// Source lê o conteúdo dos arquivos (o history.Repo implementa).
+type Source interface {
+	Blob(hash string) ([]byte, error)
+}
+
+// interior é o "dentro" de um arquivo numa era. Fica guardado, então o que morreu lá continua morto.
+type interior struct {
+	level    dungeon.Level
+	file     string
+	era      int
+	monsters []*Monster
+}
+
+func interiorKey(era int, file string) string {
+	return fmt.Sprintf("%d|%s", era, file)
+}
+
+func (r *Run) InFile() bool { return r.inside != nil }
+
+// File é o arquivo onde o jogador tá (vazio se não tá em nenhum).
+func (r *Run) File() string {
+	if r.inside == nil {
+		return ""
+	}
+	return r.inside.file
+}
+
+// Interact usa o que tá embaixo do jogador: escada > entra no arquivo, escada < sai.
+func (r *Run) Interact() bool {
+	if r.Over() {
+		return false
+	}
+	switch r.World.Map.At(r.World.Player) {
+	case world.StairsDown:
+		return r.enterFile()
+	case world.StairsUp:
+		r.leaveFile()
+		return true
+	}
+	return false
+}
+
+func (r *Run) enterFile() bool {
+	lvl := &r.Levels[r.Era]
+	room := lvl.RoomAt(r.World.Player)
+	if room == nil || room.Dir {
+		return false
+	}
+
+	it := r.interiorFor(r.Era, room.Path)
+	r.inside = it
+	r.door = r.World.Player
+	r.World.Map = it.level.Map
+	r.World.Player = it.level.Start
+	r.say("voce entrou em %s (%d secoes).", room.Path, len(it.level.Rooms))
+	return true
+}
+
+func (r *Run) leaveFile() {
+	r.say("voce saiu de %s.", r.inside.file)
+	r.inside = nil
+	r.World.Map = r.Levels[r.Era].Map
+	r.World.Player = r.door
+}
+
+func (r *Run) fileIn(era int, path string) (dungeon.Room, bool) {
+	for _, room := range r.Levels[era].Rooms {
+		if !room.Dir && room.Path == path {
+			return room, true
+		}
+	}
+	return dungeon.Room{}, false
+}
+
+func (r *Run) interiorFor(era int, path string) *interior {
+	key := interiorKey(era, path)
+	if it, ok := r.interiors[key]; ok {
+		return it
+	}
+
+	var data []byte
+	if r.src != nil {
+		for _, f := range r.Levels[era].Era.Files {
+			if f.Path == path {
+				data, _ = r.src.Blob(f.Hash)
+				break
+			}
+		}
+	}
+	it := &interior{
+		level: dungeon.Interior(path, dungeon.Sections(path, data)),
+		file:  path,
+		era:   era,
+	}
+	r.populate(it)
+	r.interiors[key] = it
+	return it
+}
+
+// a maior câmara do arquivo, onde o bug dele mora
+func biggest(l dungeon.Level) dungeon.Room {
+	best := l.Rooms[0]
+	for _, room := range l.Rooms[1:] {
+		if room.Lines > best.Lines {
+			best = room
+		}
+	}
+	return best
+}
+
+func (r *Run) populate(it *interior) {
+	home := biggest(it.level)
+	// em arquivo pequeno o centro da câmara pode ser onde o jogador aparece
+	spot := home.Rect.Center()
+	if spot == it.level.Start || spot == it.level.Stairs {
+		spot = world.Pos{X: home.Rect.X + home.Rect.W - 1, Y: home.Rect.Y + home.Rect.H - 1}
+	}
+
+	if it.era == 0 && it.file == r.OriginFile {
+		r.Origin = spot
+		it.monsters = append(it.monsters, mirror(spot))
+	} else if file, ok := r.fileIn(it.era, it.file); ok && hasBug(file) {
+		if at, dead := r.killedAt[it.file]; !dead || at > it.era {
+			bug := newBug(file)
+			bug.Pos = spot
+			it.monsters = append(it.monsters, bug)
+		}
+	}
+
+	for _, sec := range it.level.Rooms {
+		entrance := sec.Rect.Contains(it.level.Start)
+		if entrance || sec.Label == home.Label || hashOf("warn:"+it.file+"#"+sec.Label)%3 != 0 {
+			continue
+		}
+		it.monsters = append(it.monsters, newWarning(it.file, sec))
+	}
+}

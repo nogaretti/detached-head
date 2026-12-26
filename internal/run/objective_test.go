@@ -7,19 +7,26 @@ import (
 )
 
 func TestObjetivoMudaComOEstado(t *testing.T) {
-	r := New(levels())
+	r := New(threeEras(), nil)
 	if o := r.Objective(); o.Goal != "volte ao primeiro commit" || o.HasTarget {
 		t.Errorf("no HEAD: %+v", o)
 	}
 
-	r.World.Player = r.Levels[1].Start
-	r.Travel(-1)
-	o := r.Objective()
-	if !o.HasTarget || o.Target != r.Origin {
-		t.Errorf("na genese o alvo devia ser a origem: %+v", o)
+	r.World.Player = r.Levels[2].Start
+	for r.Era > 0 {
+		r.Charges = MaxCharges
+		r.Travel(-1)
 	}
-	if o.Steps[0] != "derrote o reflexo @ que guarda a origem" {
-		t.Errorf("com o reflexo vivo: %q", o.Steps[0])
+	door, _ := r.OriginDoor()
+	if o := r.Objective(); o.Symbol != '>' || o.Target != door {
+		t.Errorf("na genese o alvo devia ser a porta do %s: %+v", r.OriginFile, o)
+	}
+
+	r.World.Player = door
+	r.Interact()
+	o := r.Objective()
+	if !o.HasTarget || o.Target != r.Origin || o.Steps[0] != "derrote o reflexo @ que guarda a origem" {
+		t.Errorf("dentro do arquivo da origem: %+v", o)
 	}
 
 	r.kill(r.monsterAt(r.Origin))
@@ -28,8 +35,20 @@ func TestObjetivoMudaComOEstado(t *testing.T) {
 	}
 }
 
+func TestObjetivoDentroDeArquivo(t *testing.T) {
+	r := New(threeEras(), nil)
+	r.inside = coreWithBug(r, 2)
+	if o := r.Objective(); o.Target != r.fileBug().Pos {
+		t.Errorf("devia apontar pro bug do arquivo: %+v", o)
+	}
+	r.inside.monsters = nil
+	if o := r.Objective(); o.Symbol != '<' || o.Target != r.inside.level.Stairs {
+		t.Errorf("sem bug devia apontar pra saida: %+v", o)
+	}
+}
+
 func TestObjetivoNoReflog(t *testing.T) {
-	r := New(levels())
+	r := New(levels(), nil)
 	novo := roomOf(r.Levels[1], "lib/novo.go").Rect.Center()
 	if r.Levels[0].Map.Walkable(novo) {
 		t.Skip()

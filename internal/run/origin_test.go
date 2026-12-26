@@ -6,45 +6,59 @@ import (
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
+// viaja pra gênese e entra no arquivo da origem
+func enterOrigin(t *testing.T, r *Run) {
+	t.Helper()
+	r.World.Player = r.Levels[len(r.Levels)-1].Start
+	for r.Era > 0 {
+		r.Charges = MaxCharges
+		if !r.Travel(-1) {
+			t.Fatal("nao conseguiu viajar")
+		}
+	}
+	door, ok := r.OriginDoor()
+	if !ok {
+		t.Fatal("sem porta da origem")
+	}
+	r.World.Player = door
+	if !r.Interact() || !r.OriginVisible() {
+		t.Fatal("devia ter entrado no arquivo da origem")
+	}
+}
+
 func TestOrigemNoMaiorArquivoDoPrimeiroCommit(t *testing.T) {
-	r := New(levels())
-	if r.Origin != roomOf(r.Levels[0], "main.go").Rect.Center() {
-		t.Errorf("origem em %v, devia ser no centro do main.go", r.Origin)
+	r := New(threeEras(), nil)
+	if r.OriginFile != "main.go" {
+		t.Errorf("origem em %q, devia ser no main.go", r.OriginFile)
 	}
 }
 
 func TestReflexoGuardaAOrigem(t *testing.T) {
-	r := New(levels())
-	r.Era = 0
-	r.World.Map = r.Levels[0].Map
-	r.ensureEra(0)
+	r := New(threeEras(), nil)
+	enterOrigin(t, r)
 
 	guard := r.monsterAt(r.Origin)
 	if guard == nil || guard.ID != mirrorID || guard.Glyph != '@' {
 		t.Fatalf("a origem devia ter o reflexo em cima, tem %+v", guard)
 	}
-	n := 0
-	for _, m := range r.Monsters() {
-		if m.Pos == r.Origin {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Errorf("%d monstros em cima da origem", n)
+	if r.World.Player == r.Origin {
+		t.Error("o jogador nao pode nascer em cima da origem")
 	}
 }
 
 func TestVencer(t *testing.T) {
-	r := New(levels())
-	r.Era = 0
-	r.World.Map = r.Levels[0].Map
-	r.ensureEra(0)
+	r := New(threeEras(), nil)
+	enterOrigin(t, r)
 	r.kill(r.monsterAt(r.Origin))
+	r.inside.monsters = nil
 
-	r.monsters[0] = nil // tira o resto pra ninguem atrapalhar
-	r.World.Player = r.Origin.Add(world.Left)
-	r.Move(world.Right)
-
+	for _, d := range []world.Pos{world.Left, world.Right, world.Up, world.Down} {
+		if p := r.Origin.Add(d); r.World.Map.At(p) == world.Floor {
+			r.World.Player = p
+			r.Move(world.Pos{X: -d.X, Y: -d.Y})
+			break
+		}
+	}
 	if !r.Won {
 		t.Fatal("pisar na origem devia vencer o jogo")
 	}

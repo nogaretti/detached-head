@@ -11,6 +11,7 @@ import (
 	"github.com/nogaretti/detached-head/internal/dungeon"
 	"github.com/nogaretti/detached-head/internal/game"
 	"github.com/nogaretti/detached-head/internal/history"
+	"github.com/nogaretti/detached-head/internal/run"
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
@@ -28,7 +29,7 @@ func main() {
 		repo = flag.Arg(0)
 	}
 
-	levels, err := loadLevels(repo, *n, *demo)
+	levels, src, err := loadLevels(repo, *n, *demo)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -39,7 +40,7 @@ func main() {
 		name = filepath.Base(abs)
 	}
 
-	g, err := game.New(levels, name)
+	g, err := game.New(levels, src, name)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -53,19 +54,23 @@ func main() {
 	}
 }
 
-func loadLevels(repo string, n int, demo bool) ([]dungeon.Level, error) {
+func loadLevels(path string, n int, demo bool) ([]dungeon.Level, run.Source, error) {
 	if demo {
 		m, start, err := world.Parse(game.DemoMap)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return []dungeon.Level{{Map: m, Start: start}}, nil
+		return []dungeon.Level{{Map: m, Start: start}}, nil, nil
 	}
 
-	fmt.Println("lendo o historico de", repo, "...")
-	eras, err := history.LoadEras(repo, n)
+	fmt.Println("lendo o historico de", path, "...")
+	repo, err := history.Open(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return dungeon.Build(eras), nil
+	eras, err := repo.Eras(n)
+	if err != nil {
+		return nil, nil, err
+	}
+	return dungeon.Build(eras), repo, nil
 }
