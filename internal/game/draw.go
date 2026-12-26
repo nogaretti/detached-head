@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"math/rand/v2"
 	"path"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -80,6 +81,7 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 		return
 	}
 	if !g.run.Over() && g.run.Battle() == nil {
+		g.drawCard(screen)
 		g.drawObjective(screen)
 		g.drawStairsPrompt(screen, rows)
 		g.drawHint(screen, rows)
@@ -278,7 +280,7 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	if r.InReflog() {
 		put("REFLOG   ", colPortal)
 	} else if era := r.Levels[r.Era].Era; era.Hash != "" {
-		put(fmt.Sprintf("%s  %s  %s   ", g.eraTag(), era.Hash[:7], era.When.Format("2006-01-02")), colHUDAccent)
+		put(fmt.Sprintf("%s  %s   ", g.eraTag(), era.Hash[:7]), colHUDAccent)
 	}
 
 	hpColor := colHP
@@ -303,7 +305,14 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	if r.Paradox > 0 {
 		put(fmt.Sprintf("paradoxos %d   ", r.Paradox), colGlitch)
 	}
-	put(g.whereAmI(), colHUD)
+	// o "onde você tá" usa o que sobrar da linha
+	where := g.whereAmI()
+	room := float64(dst.Bounds().Dx()) - x - pad
+	for len(where) > 3 && text.Advance(where, g.face) > room {
+		where = string([]rune(where)[:len([]rune(where))-2]) + "…"
+		where = strings.TrimSuffix(strings.TrimSuffix(where, "……"), "…") + "…"
+	}
+	put(where, colHUD)
 
 	// a ajuda encolhe conforme o espaço que sobra na linha
 	right := float64(dst.Bounds().Dx()) - pad

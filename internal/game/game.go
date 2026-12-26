@@ -47,7 +47,11 @@ type Game struct {
 	battleCur int
 	shake     int
 	autoWalk  bool
-	bigFace   *text.GoTextFace
+
+	cardEra  int
+	cardLeft int
+	bigFace  *text.GoTextFace
+	midFace  *text.GoTextFace
 
 	src          *text.GoTextFaceSource
 	face         *text.GoTextFace
@@ -89,6 +93,7 @@ func (g *Game) setScale(s float64) {
 	g.scale = s
 	g.face = &text.GoTextFace{Source: g.src, Size: fontSize * s}
 	g.bigFace = &text.GoTextFace{Source: g.src, Size: fontSize * 4 * s}
+	g.midFace = &text.GoTextFace{Source: g.src, Size: fontSize * 2 * s}
 	g.cellW = math.Ceil(text.Advance("M", g.face))
 	g.cellH = math.Ceil(fontSize * 1.25 * s)
 }
@@ -100,6 +105,7 @@ func (g *Game) newRun() {
 	g.playFrames = 0
 	g.hintLeft = 0
 	g.hintsSeen = map[string]bool{}
+	g.cardEra, g.cardLeft = g.run.Era, cardFrames
 	g.scene = scenePlay
 }
 
@@ -152,6 +158,7 @@ func (g *Game) Update() error {
 func (g *Game) updatePlay() {
 	g.playFrames++
 	g.updateHints()
+	g.updateCard()
 
 	if g.showMap {
 		if inpututil.IsKeyJustPressed(ebiten.KeyM) || backPressed() {

@@ -35,3 +35,9 @@ var (
 	colModified    = hex(0xe8c547)
 	colChecked     = hex(0x55596b)
 )
+
+type ebitenColor = color.RGBA
+
+func scaleAlpha(c color.RGBA, a float32) color.RGBA {
+	return color.RGBA{uint8(float32(c.R) * a), uint8(float32(c.G) * a), uint8(float32(c.B) * a), uint8(float32(c.A) * a)}
+}
