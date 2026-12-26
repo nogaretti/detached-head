@@ -35,9 +35,22 @@ type Set struct {
 	Sword, Heavy, Heal, CorruptIcon, Mimic *ebiten.Image
 	Corrupt                                *ebiten.Image
 
-	floors [numKinds][variants]*ebiten.Image
-	walls  [numKinds][variants]*ebiten.Image
-	bugs   map[string]*ebiten.Image
+	tops    [numKinds][variants]*ebiten.Image
+	tinted  map[tintKey]*ebiten.Image
+	bugs    map[string]*ebiten.Image
+	decals  map[Kind][]*ebiten.Image
+	cracks  *ebiten.Image
+	monitor [2]*ebiten.Image
+	props   []*ebiten.Image
+	rack    [2]*ebiten.Image
+}
+
+// chão e face de parede mudam de cor conforme a linguagem do arquivo
+type tintKey struct {
+	k    Kind
+	ext  string
+	v    int
+	face bool
 }
 
 func draw(rows []string, swap map[rune]color.RGBA) *image.RGBA {
@@ -93,11 +106,68 @@ func Load() *Set {
 	}
 	for k := range numKinds {
 		for v := range variants {
-			s.floors[k][v] = ebiten.NewImageFromImage(floor(k, v))
-			s.walls[k][v] = ebiten.NewImageFromImage(wall(k, v))
+			s.tops[k][v] = ebiten.NewImageFromImage(wallTop(k, v))
 		}
 	}
+	s.tinted = map[tintKey]*ebiten.Image{}
+	paper, cable, mug, floppy, note := sprite(decalPaper, nil), sprite(decalCable, nil), sprite(decalMug, nil), sprite(decalFloppy, nil), sprite(decalNote, nil)
+	s.cracks = sprite(decalCrack, nil)
+	s.decals = map[Kind][]*ebiten.Image{
+		KindRoom:     {paper, cable, mug, floppy, note},
+		KindFile:     {paper, cable, mug, note},
+		KindCorridor: {cable, s.cracks},
+		KindDir:      {paper, note, floppy},
+		KindReflog:   {sprite(decalShard, nil), s.cracks},
+	}
+	s.monitor = [2]*ebiten.Image{sprite(propMonitor[0], nil), sprite(propMonitor[1], nil)}
+	s.props = []*ebiten.Image{sprite(propVent, nil), sprite(propTodo, nil)}
+	s.rack = [2]*ebiten.Image{sprite(rack[0], nil), sprite(rack[1], nil)}
 	return s
+}
+
+func mix(a, b color.RGBA, t float64) color.RGBA {
+	l := func(x, y uint8) uint8 { return uint8(float64(x) + (float64(y)-float64(x))*t) }
+	return color.RGBA{l(a.R, b.R), l(a.G, b.G), l(a.B, b.B), 0xff}
+}
+
+func spread(seed uint32) uint32 {
+	seed ^= seed >> 16
+	seed *= 0x45d9f3b
+	seed ^= seed >> 16
+	return seed
+}
+
+// Decal é um enfeite de chão pro tile (ou nil). age deixa o chão das eras antigas mais rachado.
+func (s *Set) Decal(k Kind, seed uint32, age int) *ebiten.Image {
+	h := spread(seed)
+	if h%1000 < uint32(min(age*8, 60)) && k != KindReflog {
+		return s.cracks
+	}
+	if h%100 >= 5 {
+		return nil
+	}
+	list := s.decals[k]
+	return list[(h/100)%uint32(len(list))]
+}
+
+// Prop é o que fica pendurado na face da parede (monitor piscando, ventilação, post-it), ou nil.
+func (s *Set) Prop(k Kind, seed uint32, tick int) *ebiten.Image {
+	if k == KindReflog || k == KindCorridor {
+		return nil
+	}
+	h := spread(seed ^ 0x9e3779b9)
+	switch {
+	case h%100 < 4:
+		return s.monitor[(tick/30)%2]
+	case h%100 < 6:
+		return s.props[(h/100)%uint32(len(s.props))]
+	}
+	return nil
+}
+
+// Rack é o pilar das câmaras, com os leds piscando fora de sincronia
+func (s *Set) Rack(seed uint32, tick int) *ebiten.Image {
+	return s.rack[(tick/20+int(seed%7))%2]
 }
 
 // Bug é o besouro pintado com a cor da linguagem do arquivo. step escolhe o quadro das perninhas.
@@ -130,8 +200,37 @@ func (s *Set) Bug(file string, big, step bool) *ebiten.Image {
 // Hero é o jogador parado de frente, pros menus e telas.
 func (s *Set) Hero() *ebiten.Image { return s.Player[ViewDown][FrameIdle] }
 
-func (s *Set) Floor(k Kind, seed uint32) *ebiten.Image { return s.floors[k][seed%variants] }
-func (s *Set) Wall(k Kind, seed uint32) *ebiten.Image  { return s.walls[k][seed%variants] }
+// Floor é o chão; ext pinta com a cor da linguagem ("" deixa neutro)
+func (s *Set) Floor(k Kind, ext string, seed uint32) *ebiten.Image {
+	return s.tint(tintKey{k, ext, int(seed % variants), false})
+}
+
+// WallFace é a frente da parede, virada pro chão de baixo: é onde aparece o código
+func (s *Set) WallFace(k Kind, ext string, seed uint32) *ebiten.Image {
+	return s.tint(tintKey{k, ext, int(seed % variants), true})
+}
+
+// WallTop é o topo da parede (o que fica longe do chão)
+func (s *Set) WallTop(k Kind, seed uint32) *ebiten.Image { return s.tops[k][seed%variants] }
+
+func (s *Set) tint(key tintKey) *ebiten.Image {
+	if img, ok := s.tinted[key]; ok {
+		return img
+	}
+	var lang *color.RGBA
+	if key.ext != "" {
+		c, _ := LangColor(key.ext)
+		lang = &c
+	}
+	var img *ebiten.Image
+	if key.face {
+		img = ebiten.NewImageFromImage(wallFace(key.k, key.v, lang))
+	} else {
+		img = ebiten.NewImageFromImage(floor(key.k, key.v, lang))
+	}
+	s.tinted[key] = img
+	return img
+}
 
 type tileColors struct {
 	base, grid, dot color.RGBA
@@ -146,8 +245,11 @@ var floorColors = [numKinds]tileColors{
 }
 
 // chão: grade de circuito com uns pontinhos
-func floor(k Kind, v int) *image.RGBA {
+func floor(k Kind, v int, lang *color.RGBA) *image.RGBA {
 	c := floorColors[k]
+	if lang != nil {
+		c = tileColors{mix(c.base, *lang, 0.10), mix(c.grid, *lang, 0.06), mix(c.dot, *lang, 0.35)}
+	}
 	rng := rand.New(rand.NewPCG(uint64(k)*31+uint64(v), 7))
 	img := image.NewRGBA(image.Rect(0, 0, TileSize, TileSize))
 	for y := range TileSize {
@@ -180,36 +282,73 @@ var codeInk = [numKinds][]color.RGBA{
 	KindReflog:   {rgb(0x5d3f78), rgb(0x3a2a4f)},
 }
 
-// parede: um bloco escuro com "linhas de código" (tracinhos com indentação)
-func wall(k Kind, v int) *image.RGBA {
-	rng := rand.New(rand.NewPCG(uint64(k)*97+uint64(v), 13))
+var (
+	capColor    = rgb(0x1c1e2c)
+	capReflog   = rgb(0x231830)
+	faceColor   = rgb(0x12131d)
+	faceReflog  = rgb(0x1a1224)
+	faceEdge    = rgb(0x2e3248)
+	faceBottom  = rgb(0x07080c)
+	capSpeckle  = rgb(0x232638)
+	capSpeckleR = rgb(0x2c1f3b)
+)
+
+const capRows = 4
+
+// topo da parede: liso, com uns pontinhos pra não ficar chapado
+func wallTop(k Kind, v int) *image.RGBA {
+	rng := rand.New(rand.NewPCG(uint64(k)*53+uint64(v), 5))
 	img := image.NewRGBA(image.Rect(0, 0, TileSize, TileSize))
-	base, top, bottom := rgb(0x10111a), rgb(0x2a2d40), rgb(0x07080c)
+	base, speck := capColor, capSpeckle
 	if k == KindReflog {
-		base, top = rgb(0x1a1224), rgb(0x3a2a4f)
+		base, speck = capReflog, capSpeckleR
 	}
 	for y := range TileSize {
 		for x := range TileSize {
-			col := base
-			switch y {
-			case 0:
-				col = top
-			case TileSize - 1:
-				col = bottom
+			img.SetRGBA(x, y, base)
+		}
+	}
+	for range 3 + v {
+		img.SetRGBA(rng.IntN(TileSize), rng.IntN(TileSize), speck)
+	}
+	return img
+}
+
+// face da parede: a tampa em cima e embaixo um painel com "linhas de código" (tracinhos com indentação)
+func wallFace(k Kind, v int, lang *color.RGBA) *image.RGBA {
+	rng := rand.New(rand.NewPCG(uint64(k)*97+uint64(v), 13))
+	img := image.NewRGBA(image.Rect(0, 0, TileSize, TileSize))
+	cap, face := capColor, faceColor
+	if k == KindReflog {
+		cap, face = capReflog, faceReflog
+	}
+	for y := range TileSize {
+		for x := range TileSize {
+			col := face
+			switch {
+			case y < capRows-1:
+				col = cap
+			case y == capRows-1:
+				col = faceEdge
+			case y == TileSize-1:
+				col = faceBottom
 			}
 			img.SetRGBA(x, y, col)
 		}
 	}
 
 	ink := codeInk[k]
+	if lang != nil {
+		ink = append([]color.RGBA{*lang, *lang, mix(*lang, face, 0.4)}, ink...)
+	}
 	if k == KindReflog {
 		// no reflog a parede é granulada, sem código
-		for range 14 {
-			img.SetRGBA(rng.IntN(TileSize), 1+rng.IntN(TileSize-2), ink[rng.IntN(len(ink))])
+		for range 12 {
+			img.SetRGBA(rng.IntN(TileSize), capRows+rng.IntN(TileSize-capRows-1), ink[rng.IntN(len(ink))])
 		}
 		return img
 	}
-	for y := 3; y < TileSize-2; y += 3 {
+	for y := capRows + 2; y < TileSize-2; y += 3 {
 		x := 1 + rng.IntN(4) // indentação
 		for x < TileSize-1 {
 			n := 1 + rng.IntN(4)

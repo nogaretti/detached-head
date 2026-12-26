@@ -132,17 +132,18 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	case r.InReflog():
 		kind = art.KindReflog
 	}
+	ext := strings.ToLower(path.Ext(r.File()))
 	ts := g.zoom * 2
 	tile := art.TileSize * ts
 	stageY := sh * 0.42
 	for y := 0.0; y < stageY; y += tile {
 		for x := 0.0; x < sw; x += tile {
-			g.drawSprite(dst, g.art.Wall(kind, tileSeed(int(x/tile), int(y/tile))), x, y, ts, &[4]float32{0.55, 0.55, 0.6, 1})
+			g.drawSprite(dst, g.art.WallFace(kind, ext, tileSeed(int(x/tile), int(y/tile))), x, y, ts, &[4]float32{0.55, 0.55, 0.6, 1})
 		}
 	}
 	for y := stageY; y < sh; y += tile {
 		for x := 0.0; x < sw; x += tile {
-			g.drawSprite(dst, g.art.Floor(kind, tileSeed(int(x/tile), int(y/tile))), x, y, ts, nil)
+			g.drawSprite(dst, g.art.Floor(kind, ext, tileSeed(int(x/tile), int(y/tile))), x, y, ts, nil)
 		}
 	}
 

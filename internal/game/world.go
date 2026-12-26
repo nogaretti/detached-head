@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"path"
+	"strings"
 	"unicode"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -18,12 +19,13 @@ import (
 type kindCache struct {
 	src   *world.Map
 	kinds []art.Kind
+	exts  []string // linguagem de cada tile, pra pintar o chão
 }
 
-func (g *Game) kinds() []art.Kind {
+func (g *Game) kinds() ([]art.Kind, []string) {
 	m := g.run.World.Map
 	if g.kc.src == m {
-		return g.kc.kinds
+		return g.kc.kinds, g.kc.exts
 	}
 	base := art.KindCorridor
 	switch {
@@ -33,18 +35,23 @@ func (g *Game) kinds() []art.Kind {
 		base = art.KindFile
 	}
 	ks := make([]art.Kind, m.W*m.H)
+	exts := make([]string, m.W*m.H)
+	fileExt := ""
+	if base == art.KindFile {
+		fileExt = strings.ToLower(path.Ext(g.run.File()))
+	}
 	for i := range ks {
-		ks[i] = base
+		ks[i], exts[i] = base, fileExt
 	}
 	if base == art.KindCorridor {
 		for _, r := range g.run.Level().Rooms {
-			k := art.KindRoom
+			k, ext := art.KindRoom, strings.ToLower(path.Ext(r.Path))
 			if r.Dir {
-				k = art.KindDir
+				k, ext = art.KindDir, ""
 			}
 			for y := r.Rect.Y; y < r.Rect.Y+r.Rect.H; y++ {
 				for x := r.Rect.X; x < r.Rect.X+r.Rect.W; x++ {
-					ks[y*m.W+x] = k
+					ks[y*m.W+x], exts[y*m.W+x] = k, ext
 				}
 			}
 		}
@@ -54,19 +61,80 @@ func (g *Game) kinds() []art.Kind {
 				if m.At(world.Pos{X: x, Y: y}) != world.Wall {
 					continue
 				}
-				best := art.KindCorridor
+				best, ext := art.KindCorridor, ""
 				for _, d := range []world.Pos{world.Up, world.Down, world.Left, world.Right, {X: 1, Y: 1}, {X: -1, Y: -1}, {X: 1, Y: -1}, {X: -1, Y: 1}} {
 					n := world.Pos{X: x + d.X, Y: y + d.Y}
 					if m.In(n) && m.At(n) != world.Wall && m.At(n) != world.Void && ks[n.Y*m.W+n.X] != art.KindCorridor {
-						best = ks[n.Y*m.W+n.X]
+						best, ext = ks[n.Y*m.W+n.X], exts[n.Y*m.W+n.X]
 					}
 				}
-				ks[y*m.W+x] = best
+				ks[y*m.W+x], exts[y*m.W+x] = best, ext
 			}
 		}
 	}
-	g.kc = kindCache{src: m, kinds: ks}
-	return ks
+	g.kc = kindCache{src: m, kinds: ks, exts: exts}
+	return ks, exts
+}
+
+func isOpen(t world.Tile) bool { return t != world.Wall && t != world.Void }
+
+var (
+	colRim    = hex(0x34384f)
+	colShadow = hex(0x05060a)
+)
+
+// parede em 3/4: se tem chão embaixo mostra a face (com código), senão só o topo.
+// Pilar solto dentro de arquivo vira um rack de servidor.
+func (g *Game) drawWall(dst *ebiten.Image, p world.Pos, px, py float64, k art.Kind, ext string) {
+	m := g.run.World.Map
+	seed := tileSeed(p.X, p.Y)
+	up, down := m.At(p.Add(world.Up)), m.At(p.Add(world.Down))
+	left, right := m.At(p.Add(world.Left)), m.At(p.Add(world.Right))
+	z := g.zoom
+	if k == art.KindFile && isOpen(up) && isOpen(down) && isOpen(left) && isOpen(right) {
+		g.drawSprite(dst, g.art.Floor(k, ext, seed), px, py, z, nil)
+		g.drawSprite(dst, g.art.Rack(seed, g.tick), px, py, z, nil)
+		return
+	}
+	if isOpen(down) {
+		g.drawSprite(dst, g.art.WallFace(k, ext, seed), px, py, z, nil)
+		if prop := g.art.Prop(k, seed, g.tick); prop != nil {
+			g.drawSprite(dst, prop, px, py, z, nil)
+		}
+	} else {
+		g.drawSprite(dst, g.art.WallTop(k, seed), px, py, z, nil)
+	}
+	t := g.tile()
+	if isOpen(up) {
+		g.box(dst, px, py, t, z, colRim, 1)
+	}
+	if isOpen(left) {
+		g.box(dst, px, py, z, t, colRim, 1)
+	}
+	if isOpen(right) {
+		g.box(dst, px+t-z, py, z, t, colRim, 1)
+	}
+}
+
+// sombra que a parede joga no chão logo abaixo e do lado
+func (g *Game) drawShade(dst *ebiten.Image, p world.Pos, px, py float64) {
+	m := g.run.World.Map
+	t, z := g.tile(), g.zoom
+	if m.At(p.Add(world.Up)) == world.Wall {
+		g.box(dst, px, py, t, 2*z, colShadow, 0.45)
+		g.box(dst, px, py+2*z, t, z, colShadow, 0.2)
+	}
+	if m.At(p.Add(world.Left)) == world.Wall {
+		g.box(dst, px, py, z, t, colShadow, 0.25)
+	}
+}
+
+// quantas eras pra trás do HEAD o jogador tá (chão mais rachado no passado)
+func (g *Game) age() int {
+	if g.run.InReflog() {
+		return 0
+	}
+	return len(g.levels) - 1 - g.run.Era
 }
 
 func tileSeed(x, y int) uint32 {
@@ -118,7 +186,8 @@ func (g *Game) bob(seed int) float64 {
 func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 	m := g.run.World.Map
 	t := g.tile()
-	ks := g.kinds()
+	ks, exts := g.kinds()
+	age := g.age()
 	ox := math.Round(sw/2 - g.camX - t/2)
 	oy := math.Round(sh/2 - g.camY - t/2)
 	screen := func(p world.Pos) (float64, float64) { return ox + float64(p.X)*t, oy + float64(p.Y)*t }
@@ -136,13 +205,19 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 				continue
 			}
 			px, py := screen(p)
-			k := ks[y*m.W+x]
+			k, ext := ks[y*m.W+x], exts[y*m.W+x]
 			seed := tileSeed(x, y)
 			if tl == world.Wall {
-				g.drawSprite(dst, g.art.Wall(k, seed), px, py, g.zoom, nil)
+				g.drawWall(dst, p, px, py, k, ext)
 				continue
 			}
-			g.drawSprite(dst, g.art.Floor(k, seed), px, py, g.zoom, nil)
+			g.drawSprite(dst, g.art.Floor(k, ext, seed), px, py, g.zoom, nil)
+			if tl == world.Floor {
+				if d := g.art.Decal(k, seed, age); d != nil {
+					g.drawSprite(dst, d, px, py, g.zoom, nil)
+				}
+			}
+			g.drawShade(dst, p, px, py)
 			switch tl {
 			case world.StairsDown:
 				g.drawSprite(dst, g.art.StairsDown, px, py, g.zoom, nil)
