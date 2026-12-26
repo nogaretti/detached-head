@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"path"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -63,7 +64,11 @@ func enemyTitle(r *run.Run, m *run.Monster) string {
 	case m.Glitch:
 		return "GLITCH de paradoxo"
 	case m.Warning:
-		return strings.ToUpper(m.Name)
+		file := strings.TrimPrefix(m.ID, "warn:")
+		if i := strings.LastIndex(file, "#"); i >= 0 {
+			file = file[:i]
+		}
+		return "WARNING em " + path.Base(file)
 	case m.Name == "???":
 		return "???"
 	}

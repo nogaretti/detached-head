@@ -14,6 +14,10 @@ func (g *Game) updateCard() {
 	if g.cardLeft > 0 {
 		g.cardLeft--
 	}
+	// no reflog a era já mudou, mas o letreiro espera ele sair de lá
+	if g.run.InReflog() {
+		return
+	}
 	if g.run.Era != g.cardEra {
 		g.cardEra = g.run.Era
 		g.cardLeft = cardFrames
