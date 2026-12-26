@@ -10,18 +10,44 @@ import (
 // Pra voltar da era k pra k-1 precisa do hash de k-1, que fica escondido
 // dentro de um dos arquivos que mudaram entre as duas.
 
-// changedFiles devolve, pra cada era k >= 1, os arquivos criados ou modificados desde a era k-1.
+// no máximo esses suspeitos por era, senão em repo grande o hash fica perdido entre centenas de arquivos
+const maxSuspects = 5
+
+// changedFiles devolve, pra cada era k >= 1, os arquivos que mais mudaram desde a era k-1
+// (criados ou modificados, pela diferença de linhas).
 func changedFiles(levels []dungeon.Level) map[int][]string {
 	out := map[int][]string{}
 	for k := 1; k < len(levels); k++ {
-		prev := map[string]string{}
-		for _, f := range levels[k-1].Era.Files {
-			prev[f.Path] = f.Hash
+		type prevFile struct {
+			hash  string
+			lines int
 		}
+		prev := map[string]prevFile{}
+		for _, f := range levels[k-1].Era.Files {
+			prev[f.Path] = prevFile{f.Hash, f.Lines}
+		}
+
+		type change struct {
+			path  string
+			delta int
+		}
+		var changes []change
 		for _, f := range levels[k].Era.Files {
-			if h, ok := prev[f.Path]; (!ok || h != f.Hash) && !dungeon.Ignored(f.Path) {
-				out[k] = append(out[k], f.Path)
+			p, existed := prev[f.Path]
+			if (existed && p.hash == f.Hash) || dungeon.Ignored(f.Path) {
+				continue
 			}
+			changes = append(changes, change{f.Path, abs(f.Lines - p.lines)})
+		}
+		sort.Slice(changes, func(i, j int) bool {
+			if changes[i].delta != changes[j].delta {
+				return changes[i].delta > changes[j].delta
+			}
+			return changes[i].path < changes[j].path
+		})
+
+		for i := 0; i < len(changes) && i < maxSuspects; i++ {
+			out[k] = append(out[k], changes[i].path)
 		}
 		sort.Strings(out[k])
 	}

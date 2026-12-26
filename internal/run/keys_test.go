@@ -1,6 +1,7 @@
 package run
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/nogaretti/detached-head/internal/dungeon"
@@ -30,6 +31,23 @@ func TestArquivosModificados(t *testing.T) {
 	}
 	if len(ch[2]) != 0 {
 		t.Errorf("era 2 nao mudou nada, veio %v", ch[2])
+	}
+}
+
+func TestNoMaximoCincoSuspeitos(t *testing.T) {
+	var before, after []history.File
+	for i := range 40 {
+		before = append(before, history.File{Path: fmt.Sprintf("f%02d.go", i), Lines: 10, Hash: "a"})
+		after = append(after, history.File{Path: fmt.Sprintf("f%02d.go", i), Lines: 10 + i, Hash: "b"})
+	}
+	ls := dungeon.Build([]history.Era{{Hash: "x", Files: before}, {Hash: "y", Files: after}})
+	got := changedFiles(ls)[1]
+	if len(got) != maxSuspects {
+		t.Fatalf("esperava %d suspeitos, veio %d", maxSuspects, len(got))
+	}
+	// os que mais cresceram são os últimos (f35..f39)
+	if got[0] != "f35.go" || got[4] != "f39.go" {
+		t.Errorf("devia pegar os que mais mudaram: %v", got)
 	}
 }
 
