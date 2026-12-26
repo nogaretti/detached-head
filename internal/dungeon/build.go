@@ -75,15 +75,19 @@ type grid struct {
 	w, h   int
 }
 
-// rect de tamanho w x h dentro do slot, deslocado pelo hash pra não ficar tudo alinhado.
-// Sempre sobra 1 tile de cada lado pra parede.
+// rect de tamanho w x h dentro do slot. O hash escolhe o centro e a sala cresce em volta dele,
+// então quando o arquivo muda de tamanho entre as eras o centro continua no mesmo lugar.
+// O centro fica numa faixa onde até a maior sala cabe com 1 tile de parede.
 func (g grid) rect(s slot, w, h int, seed uint64) Rect {
 	ox := (s.X-g.origin.X)*slotW + 1
 	oy := (s.Y-g.origin.Y)*slotH + 1
-	freeX, freeY := slotW-w-2, slotH-h-2
-	dx := 1 + int(seed%uint64(freeX+1))
-	dy := 1 + int((seed>>32)%uint64(freeY+1))
-	return Rect{ox + dx, oy + dy, w, h}
+
+	loX, hiX := 1+MaxRoomW/2, slotW-1-(MaxRoomW-MaxRoomW/2)
+	loY, hiY := 1+MaxRoomH/2, slotH-1-(MaxRoomH-MaxRoomH/2)
+	cx := loX + int(seed%uint64(hiX-loX+1))
+	cy := loY + int((seed>>32)%uint64(hiY-loY+1))
+
+	return Rect{ox + cx - w/2, oy + cy - h/2, w, h}
 }
 
 func (g grid) level(e history.Era, lay *layout) Level {

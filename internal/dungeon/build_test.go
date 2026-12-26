@@ -42,17 +42,18 @@ func TestArquivoNaoMudaDeLugar(t *testing.T) {
 		era("lib/a.go", "outro.go"),
 	})
 
-	var first Rect
+	// o lib/a.go muda de tamanho entre as eras (o era() varia as linhas), mas o centro não pode mudar
+	var first world.Pos
 	for i, l := range levels {
 		r := findRoom(l, "lib/a.go")
 		if r == nil {
 			t.Fatalf("era %d sem lib/a.go", i)
 		}
 		if i == 0 {
-			first = r.Rect
+			first = r.Rect.Center()
 		}
-		if r.Rect.X != first.X || r.Rect.Y != first.Y {
-			t.Errorf("era %d: lib/a.go mudou de %v pra %v", i, first, r.Rect)
+		if r.Rect.Center() != first {
+			t.Errorf("era %d: centro de lib/a.go mudou de %v pra %v", i, first, r.Rect.Center())
 		}
 	}
 
