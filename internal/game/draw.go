@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image/color"
 	"math"
-	"math/rand/v2"
 	"path"
 	"strings"
 
@@ -18,61 +17,12 @@ import (
 
 const hudRows = 3
 
-var glitchGlyphs = []rune("▓▒░#%&$@")
-
 func (g *Game) drawPlay(screen *ebiten.Image) {
 	screen.Fill(colBackground)
 
 	sw, sh := screen.Bounds().Dx(), screen.Bounds().Dy()
-	cols := int(float64(sw) / g.cellW)
 	rows := int(float64(sh)/g.cellH) - hudRows
-
-	w := g.run.World
-	p := w.Player
-	view := dungeon.Rect{X: p.X - cols/2, Y: p.Y - rows/2, W: cols, H: rows}
-	overlay := g.overlay(view)
-	if g.run.OriginVisible() {
-		overlay[g.run.Origin] = cell{'◊', colOrigin}
-	}
-	for _, h := range g.run.Hotfixes() {
-		overlay[h] = cell{'+', colHP}
-	}
-	if k, ok := g.run.KeyPos(); ok {
-		c := colOrigin
-		if (g.tick/15)%2 == 0 {
-			c = colStairs
-		}
-		overlay[k] = cell{'¤', c}
-	}
-	for _, m := range g.run.Monsters() {
-		overlay[m.Pos] = g.monsterCell(m)
-	}
-
-	// intensidade do glitch: começa forte logo depois da viagem e some
-	glitch := float64(g.flash) / flashFrames * 0.5
-	corruption := g.run.Corruption()
-
-	for y := range rows {
-		for x := range cols {
-			mp := world.Pos{X: view.X + x, Y: view.Y + y}
-			ch, c := g.tileGlyph(w.Map.At(mp))
-			if corruption > 0 && w.Map.At(mp) == world.Floor && corrupted(mp, g.tick, corruption) {
-				ch, c = '▒', colCorrupt
-			}
-			if o, ok := overlay[mp]; ok {
-				ch, c = o.ch, o.color
-			}
-			if mp == p {
-				ch, c = g.playerCell()
-			}
-			if glitch > 0 && mp != p && rand.Float64() < glitch {
-				ch, c = glitchGlyphs[rand.IntN(len(glitchGlyphs))], colGlitch
-			}
-			if ch != ' ' {
-				g.glyph(screen, x, y, ch, c)
-			}
-		}
-	}
+	g.drawWorld(screen, float64(sw), float64(rows)*g.cellH)
 
 	if g.flash > 0 {
 		g.tint(screen, colGlitch, float32(g.flash)/flashFrames*0.25)
@@ -99,72 +49,22 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 	}
 }
 
-// depois do final o jogador vira o que ele sempre foi
-func (g *Game) playerCell() (rune, color.Color) {
-	if !g.run.Won {
-		return '@', colPlayer
-	}
-	if (g.tick/6)%2 == 0 {
-		return 'Ж', colGlitch
-	}
-	return 'Ж', colMonster
-}
-
 // chão corrompido pisca devagar; quanto mais paradoxo, mais tile corrompido
 func corrupted(p world.Pos, tick, n int) bool {
 	h := uint32(p.X)*73856093 ^ uint32(p.Y)*19349663 ^ uint32(tick/12)*83492791
 	return h%1000 < uint32(min(n*6, 120))
 }
 
-func (g *Game) monsterCell(m *run.Monster) cell {
-	if m.Glitch {
-		if (g.tick/6)%2 == 0 {
-			return cell{m.Glyph, colGlitch}
-		}
-		return cell{m.Glyph, colCorrupt}
+func (g *Game) monsterColor(m *run.Monster) color.Color {
+	switch {
+	case m.Glitch:
+		return colGlitch
+	case m.Warning:
+		return colWarning
+	case m.HP*2 < m.MaxHP:
+		return colMonsterHurt
 	}
-	if m.Warning {
-		return cell{m.Glyph, colWarning}
-	}
-	if m.HP*2 < m.MaxHP {
-		return cell{m.Glyph, colMonsterHurt}
-	}
-	return cell{m.Glyph, colMonster}
-}
-
-type cell struct {
-	ch    rune
-	color color.Color
-}
-
-// placas das salas (na parede de cima) e ecos do reflog (no chão)
-func (g *Game) overlay(view dungeon.Rect) map[world.Pos]cell {
-	out := map[world.Pos]cell{}
-	m := g.run.World.Map
-	lvl := g.run.Level()
-
-	for _, r := range lvl.Rooms {
-		top := dungeon.Rect{X: r.Rect.X - 1, Y: r.Rect.Y - 1, W: r.Rect.W + 2, H: 1}
-		if !intersects(top, view) {
-			continue
-		}
-		c := g.plateColor(r)
-		name := []rune(roomName(r))
-		start, n := plateSpot(m, top, len(name))
-		for i := range n {
-			out[world.Pos{X: start + i, Y: top.Y}] = cell{name[i], c}
-		}
-	}
-
-	for _, n := range lvl.Notes {
-		for i, ch := range []rune(n.Text) {
-			p := n.Pos.Add(world.Pos{X: i})
-			if m.At(p) == world.Floor {
-				out[p] = cell{ch, colEcho}
-			}
-		}
-	}
-	return out
+	return colMonster
 }
 
 // plateSpot acha o maior trecho de parede contínua na linha de cima da sala pra escrever o nome,
@@ -204,42 +104,6 @@ func roomName(r dungeon.Room) string {
 
 func intersects(a, b dungeon.Rect) bool {
 	return a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H
-}
-
-func (g *Game) tileGlyph(t world.Tile) (rune, color.Color) {
-	reflog := g.run.InReflog()
-	switch t {
-	case world.Floor:
-		switch {
-		case reflog:
-			return '·', colReflogFloor
-		case g.run.InFile():
-			return '·', colFileFloor
-		}
-		return '·', colFloor
-	case world.Wall:
-		switch {
-		case reflog:
-			return '▒', colReflogWall
-		case g.run.InFile():
-			return '▓', colFileWall
-		}
-		return '#', colWall
-	case world.Portal:
-		if (g.tick/20)%2 == 0 {
-			return 'Ω', colPortal
-		}
-		return 'Ω', colPortalDim
-	case world.StairsDown:
-		return '>', colStairs
-	case world.StairsUp:
-		return '<', colStairs
-	}
-	return ' ', nil
-}
-
-func (g *Game) glyph(dst *ebiten.Image, x, y int, ch rune, c color.Color) {
-	g.print(dst, float64(x)*g.cellW, float64(y)*g.cellH, string(ch), c)
 }
 
 func (g *Game) print(dst *ebiten.Image, px, py float64, s string, c color.Color) {

@@ -10,8 +10,10 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"github.com/nogaretti/detached-head/internal/art"
 	"github.com/nogaretti/detached-head/internal/dungeon"
 	"github.com/nogaretti/detached-head/internal/run"
+	"github.com/nogaretti/detached-head/internal/world"
 )
 
 const (
@@ -41,6 +43,13 @@ type Game struct {
 
 	showMap bool
 	mm      minimapCache
+
+	art        *art.Set
+	kc         kindCache
+	zoom       float64
+	zoomBias   float64
+	camX, camY float64
+	camMap     *world.Map
 
 	battleCur int
 	shake     int
@@ -75,6 +84,7 @@ func New(levels []dungeon.Level, files run.Source, repoName string) (*Game, erro
 		pauseMenu: pauseMenu(),
 		pixel:     pixel,
 		sfx:       newSounds(),
+		art:       art.Load(),
 	}
 	g.setScale(1)
 	return g, nil
@@ -91,6 +101,7 @@ func (g *Game) setScale(s float64) {
 	g.face = text.NewGoXFace(bitmapfont.Face)
 	g.cellW = 6 * g.ui
 	g.cellH = 16 * g.ui
+	g.zoom = max(1, math.Round(s*2)+g.zoomBias)
 }
 
 func (g *Game) newRun() {
@@ -159,6 +170,16 @@ func (g *Game) Update() error {
 
 func (g *Game) updatePlay() {
 	g.playFrames++
+	g.updateCamera()
+	if inpututil.IsKeyJustPressed(ebiten.KeyEqual) || inpututil.IsKeyJustPressed(ebiten.KeyMinus) {
+		if inpututil.IsKeyJustPressed(ebiten.KeyEqual) {
+			g.zoomBias = min(g.zoomBias+1, 3)
+		} else {
+			g.zoomBias = max(g.zoomBias-1, -1)
+		}
+		g.scale = 0 // força recalcular
+		g.setScale(ebiten.Monitor().DeviceScaleFactor())
+	}
 	g.updateHints()
 	g.updateCard()
 

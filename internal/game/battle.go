@@ -131,7 +131,7 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	}
 
 	glyph := string(m.Glyph)
-	gc := g.monsterCell(m).color
+	gc := g.monsterColor(m)
 	if (g.tick/30)%2 == 0 && m.Name == "???" {
 		gc = colPlayer
 	}

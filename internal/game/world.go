@@ -1,0 +1,246 @@
+package game
+
+import (
+	"math"
+	"math/rand/v2"
+	"path"
+	"unicode"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/nogaretti/detached-head/internal/art"
+	"github.com/nogaretti/detached-head/internal/dungeon"
+	"github.com/nogaretti/detached-head/internal/run"
+	"github.com/nogaretti/detached-head/internal/world"
+)
+
+// tipo de chão/parede de cada tile do mapa atual, calculado uma vez por mapa
+type kindCache struct {
+	src   *world.Map
+	kinds []art.Kind
+}
+
+func (g *Game) kinds() []art.Kind {
+	m := g.run.World.Map
+	if g.kc.src == m {
+		return g.kc.kinds
+	}
+	base := art.KindCorridor
+	switch {
+	case g.run.InReflog():
+		base = art.KindReflog
+	case g.run.InFile():
+		base = art.KindFile
+	}
+	ks := make([]art.Kind, m.W*m.H)
+	for i := range ks {
+		ks[i] = base
+	}
+	if base == art.KindCorridor {
+		for _, r := range g.run.Level().Rooms {
+			k := art.KindRoom
+			if r.Dir {
+				k = art.KindDir
+			}
+			for y := r.Rect.Y; y < r.Rect.Y+r.Rect.H; y++ {
+				for x := r.Rect.X; x < r.Rect.X+r.Rect.W; x++ {
+					ks[y*m.W+x] = k
+				}
+			}
+		}
+		// parede pega o tipo do chão do lado (sala ganha parede de código mais colorida)
+		for y := range m.H {
+			for x := range m.W {
+				if m.At(world.Pos{X: x, Y: y}) != world.Wall {
+					continue
+				}
+				best := art.KindCorridor
+				for _, d := range []world.Pos{world.Up, world.Down, world.Left, world.Right, {X: 1, Y: 1}, {X: -1, Y: -1}, {X: 1, Y: -1}, {X: -1, Y: 1}} {
+					n := world.Pos{X: x + d.X, Y: y + d.Y}
+					if m.In(n) && m.At(n) != world.Wall && m.At(n) != world.Void && ks[n.Y*m.W+n.X] != art.KindCorridor {
+						best = ks[n.Y*m.W+n.X]
+					}
+				}
+				ks[y*m.W+x] = best
+			}
+		}
+	}
+	g.kc = kindCache{src: m, kinds: ks}
+	return ks
+}
+
+func tileSeed(x, y int) uint32 {
+	return uint32(x)*73856093 ^ uint32(y)*19349663
+}
+
+func (g *Game) tile() float64 { return art.TileSize * g.zoom }
+
+// a câmera desliza até o jogador; quando o mapa muda (viagem, porta) ela pula direto
+func (g *Game) updateCamera() {
+	t := g.tile()
+	p := g.run.World.Player
+	tx, ty := float64(p.X)*t, float64(p.Y)*t
+	if g.camMap != g.run.World.Map || math.Abs(tx-g.camX) > t*10 || math.Abs(ty-g.camY) > t*10 {
+		g.camX, g.camY, g.camMap = tx, ty, g.run.World.Map
+		return
+	}
+	g.camX += (tx - g.camX) * 0.3
+	g.camY += (ty - g.camY) * 0.3
+}
+
+func (g *Game) drawSprite(dst *ebiten.Image, img *ebiten.Image, px, py float64, scale float64, tint *[4]float32) {
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Scale(scale, scale)
+	op.GeoM.Translate(math.Round(px), math.Round(py))
+	if tint != nil {
+		op.ColorScale.Scale(tint[0], tint[1], tint[2], tint[3])
+	}
+	dst.DrawImage(img, op)
+}
+
+// respiração: cada coisa sobe 1 pixel de tempos em tempos, fora de sincronia com as outras
+func (g *Game) bob(seed int) float64 {
+	if (g.tick/24+seed)%2 == 0 {
+		return -g.zoom
+	}
+	return 0
+}
+
+func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
+	m := g.run.World.Map
+	t := g.tile()
+	ks := g.kinds()
+	ox := math.Round(sw/2 - g.camX - t/2)
+	oy := math.Round(sh/2 - g.camY - t/2)
+	screen := func(p world.Pos) (float64, float64) { return ox + float64(p.X)*t, oy + float64(p.Y)*t }
+
+	x0, y0 := int(math.Floor(-ox/t))-1, int(math.Floor(-oy/t))-1
+	x1, y1 := x0+int(sw/t)+3, y0+int(sh/t)+3
+	corruption := g.run.Corruption()
+	glitch := float64(g.flash) / flashFrames * 0.35
+
+	for y := max(0, y0); y < min(m.H, y1); y++ {
+		for x := max(0, x0); x < min(m.W, x1); x++ {
+			p := world.Pos{X: x, Y: y}
+			tl := m.At(p)
+			if tl == world.Void {
+				continue
+			}
+			px, py := screen(p)
+			k := ks[y*m.W+x]
+			seed := tileSeed(x, y)
+			if tl == world.Wall {
+				g.drawSprite(dst, g.art.Wall(k, seed), px, py, g.zoom, nil)
+				continue
+			}
+			g.drawSprite(dst, g.art.Floor(k, seed), px, py, g.zoom, nil)
+			switch tl {
+			case world.StairsDown:
+				g.drawSprite(dst, g.art.StairsDown, px, py, g.zoom, nil)
+			case world.StairsUp:
+				g.drawSprite(dst, g.art.StairsUp, px, py, g.zoom, nil)
+			case world.Portal:
+				g.drawSprite(dst, g.art.Portal[(g.tick/12)%2], px, py, g.zoom, nil)
+			}
+			if corruption > 0 && tl == world.Floor && corrupted(p, g.tick, corruption) {
+				g.drawSprite(dst, g.art.Corrupt, px, py, g.zoom, nil)
+			}
+			if glitch > 0 && rand.Float64() < glitch {
+				g.drawSprite(dst, g.art.Corrupt, px+float64(rand.IntN(5)-2)*g.zoom, py, g.zoom, nil)
+			}
+		}
+	}
+
+	g.drawPlates(dst, ox, oy, sw, sh)
+
+	// itens e monstros por cima do chão
+	if g.run.OriginVisible() {
+		px, py := screen(g.run.Origin)
+		g.drawSprite(dst, g.art.Origin, px, py+g.bob(3), g.zoom, nil)
+	}
+	for _, h := range g.run.Hotfixes() {
+		px, py := screen(h)
+		g.drawSprite(dst, g.art.Hotfix, px, py+g.bob(h.X), g.zoom, nil)
+	}
+	if k, ok := g.run.KeyPos(); ok {
+		px, py := screen(k)
+		g.drawSprite(dst, g.art.Hash, px, py+g.bob(1)*2, g.zoom, nil)
+	}
+	for _, mo := range g.run.Monsters() {
+		px, py := screen(mo.Pos)
+		g.drawMonster(dst, mo, px, py)
+	}
+
+	px, py := screen(g.run.World.Player)
+	if g.run.Won {
+		g.drawSprite(dst, g.art.Glitch, px+float64(rand.IntN(3)-1)*g.zoom, py, g.zoom, nil)
+	} else {
+		g.drawSprite(dst, g.art.Player, px, py+g.bob(0), g.zoom, nil)
+	}
+}
+
+func (g *Game) monsterSprite(mo *run.Monster) *ebiten.Image {
+	switch {
+	case mo.Glitch:
+		return g.art.Glitch
+	case mo.Warning:
+		return g.art.Warning
+	case mo.Name == "???":
+		return g.art.Mirror
+	}
+	return g.art.Bug(mo.ID, unicode.IsUpper(mo.Glyph))
+}
+
+func (g *Game) drawMonster(dst *ebiten.Image, mo *run.Monster, px, py float64) {
+	img := g.monsterSprite(mo)
+	var tint *[4]float32
+	switch {
+	case mo.Glitch:
+		px += float64(rand.IntN(3)-1) * g.zoom
+	case mo.HP*2 < mo.MaxHP && (g.tick/10)%2 == 0:
+		tint = &[4]float32{1, 0.5, 0.5, 1} // machucado pisca avermelhado
+	}
+	g.drawSprite(dst, img, px, py+g.bob(mo.Pos.X+mo.Pos.Y), g.zoom, tint)
+}
+
+// as placas com o nome das salas ficam na parede de cima
+func (g *Game) drawPlates(dst *ebiten.Image, ox, oy, sw, sh float64) {
+	t := g.tile()
+	m := g.run.World.Map
+	lvl := g.run.Level()
+	for _, r := range lvl.Rooms {
+		top := dungeon.Rect{X: r.Rect.X - 1, Y: r.Rect.Y - 1, W: r.Rect.W + 2, H: 1}
+		px, py := ox+float64(top.X)*t, oy+float64(top.Y)*t
+		if px > sw || py > sh || px+float64(top.W+6)*t < 0 || py+t < 0 {
+			continue
+		}
+		start, n := plateSpot(m, top, top.W+4)
+		if n == 0 {
+			continue
+		}
+		maxW := float64(n) * t
+		name := fit(g, roomName(r), maxW-g.cellW)
+		w := g.adv(name) + g.cellW
+		x := ox + float64(start)*t
+		y := py + (t-g.cellH)/2
+		g.box(dst, x, y, w, g.cellH, colBackground, 0.85)
+		g.print(dst, x+g.cellW/2, y, name, g.plateColor(r))
+	}
+
+	for _, n := range lvl.Notes {
+		x, y := ox+float64(n.Pos.X)*t, oy+float64(n.Pos.Y)*t+(t-g.cellH)/2
+		g.print(dst, x, y, path.Base(n.Text), colEcho)
+	}
+}
+
+// corta o texto com … até caber em maxW pixels
+func fit(g *Game, s string, maxW float64) string {
+	if g.adv(s) <= maxW {
+		return s
+	}
+	r := []rune(s)
+	for len(r) > 1 && g.adv(string(r)+"…") > maxW {
+		r = r[:len(r)-1]
+	}
+	return string(r) + "…"
+}
