@@ -110,6 +110,9 @@ func (r *Run) say(format string, args ...any) {
 	}
 }
 
+// Note põe uma mensagem no log (pra interface avisar coisas).
+func (r *Run) Note(msg string) { r.say("%s", msg) }
+
 // Move anda ou, se tiver um monstro no caminho, ataca ele.
 func (r *Run) Over() bool { return r.Dead || r.Won }
 

@@ -122,6 +122,7 @@ var helpText = []textLine{
 	{"", nil},
 	{"CONTROLES", colOrigin},
 	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar luta", colHUD},
+	{"t anda sozinho ate o objetivo · z descansa · + e um hotfix (cura)", colHUD},
 	{"enter usa escada · espaco espera · m mapa · esc pausa", colHUD},
 }
 

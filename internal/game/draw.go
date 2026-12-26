@@ -32,6 +32,9 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 	if g.run.OriginVisible() {
 		overlay[g.run.Origin] = cell{'◊', colOrigin}
 	}
+	for _, h := range g.run.Hotfixes() {
+		overlay[h] = cell{'+', colHP}
+	}
 	if k, ok := g.run.KeyPos(); ok {
 		c := colOrigin
 		if (g.tick/15)%2 == 0 {
@@ -304,7 +307,7 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	// a ajuda encolhe conforme o espaço que sobra na linha
 	right := float64(dst.Bounds().Dx()) - pad
 	for _, help := range []string{
-		fmt.Sprintf("turno %d · hjkl andar · , passado · . futuro · m mapa", r.World.Turn),
+		fmt.Sprintf("turno %d · t ir pro objetivo · z descansar · , passado · m mapa", r.World.Turn),
 		fmt.Sprintf("turno %d · , passado · . futuro", r.World.Turn),
 		fmt.Sprintf("turno %d", r.World.Turn),
 	} {

@@ -35,6 +35,15 @@ var hints = []struct {
 		return !g.run.InFile() && g.run.Era > 0 && !g.run.HasKey() && g.anyChecked()
 	}},
 
+	{hint{"auto", []string{
+		"dica: aperte t pra andar sozinho ate o objetivo (para se aparecer bug).",
+		"e z pra descansar ate curar.",
+	}}, func(g *Game) bool { return g.run.World.Turn >= 15 }},
+
+	{hint{"hotfix", []string{
+		"+ e um hotfix: pise nele pra recuperar vida.",
+	}}, func(g *Game) bool { return len(g.run.Hotfixes()) > 0 }},
+
 	{hint{"porta", []string{
 		"cada sala e um arquivo. o > no meio e a porta.",
 		"pise nele e aperte enter pra entrar no arquivo.",
@@ -70,8 +79,8 @@ var hints = []struct {
 	}}, func(g *Game) bool { return g.run.Era == 0 && !g.run.InReflog() }},
 
 	{hint{"vida", []string{
-		"vida baixa. se afaste dos bugs e espere (espaco):",
-		"voce regenera 1 de vida a cada 8 turnos.",
+		"vida baixa. se afaste dos bugs e aperte z pra descansar,",
+		"ou procure um hotfix + dentro dos arquivos.",
 	}}, func(g *Game) bool { return g.run.HP <= 10 }},
 }
 
@@ -117,6 +126,10 @@ func (g *Game) updateHints() {
 	if g.hintLeft > 0 {
 		g.hintLeft--
 	}
+	// se a situação da dica passou (ex: entrou no arquivo), ela some rápido
+	if g.hintLeft > 40 && g.hintWhen != nil && !g.hintWhen(g) {
+		g.hintLeft = 40
+	}
 	if g.hintLeft > 60 { // não atropela a dica que tá na tela
 		return
 	}
@@ -125,7 +138,7 @@ func (g *Game) updateHints() {
 			continue
 		}
 		g.hintsSeen[h.id] = true
-		g.hint, g.hintLeft = h.hint, hintFrames
+		g.hint, g.hintLeft, g.hintWhen = h.hint, hintFrames, h.when
 		return
 	}
 }

@@ -38,6 +38,7 @@ type Game struct {
 
 	hint      hint
 	hintLeft  int
+	hintWhen  func(*Game) bool
 	hintsSeen map[string]bool
 
 	showMap bool
@@ -45,6 +46,7 @@ type Game struct {
 
 	battleCur int
 	shake     int
+	autoWalk  bool
 	bigFace   *text.GoTextFace
 
 	src          *text.GoTextFaceSource
@@ -175,7 +177,23 @@ func (g *Game) updatePlay() {
 	}
 
 	if b := g.run.Battle(); b != nil {
+		g.autoWalk = false
 		g.updateBattle(b)
+		return
+	}
+
+	// andando sozinho: qualquer tecla para, perigo ou chegada também
+	if g.autoWalk {
+		if anyKeyPressed() {
+			g.autoWalk = false
+			return
+		}
+		if g.tick%2 == 0 && !g.run.AutoStep() {
+			g.autoWalk = false
+			if g.run.Danger() && g.run.Battle() == nil {
+				g.run.Note("bug por perto! o auto parou. (t continua)")
+			}
+		}
 		return
 	}
 
@@ -185,6 +203,10 @@ func (g *Game) updatePlay() {
 		if g.run.Interact() {
 			g.flash = flashFrames / 3
 		}
+	case inpututil.IsKeyJustPressed(ebiten.KeyT):
+		g.autoWalk = true
+	case inpututil.IsKeyJustPressed(ebiten.KeyZ):
+		g.run.Rest()
 	case pressed(ebiten.KeySpace):
 		g.run.Wait()
 	case inpututil.IsKeyJustPressed(ebiten.KeyComma):
@@ -200,6 +222,10 @@ func (g *Game) updatePlay() {
 			}
 		}
 	}
+}
+
+func anyKeyPressed() bool {
+	return len(inpututil.AppendJustPressedKeys(nil)) > 0
 }
 
 func (g *Game) travel(dir int) {
