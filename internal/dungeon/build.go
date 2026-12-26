@@ -21,6 +21,7 @@ func (r Rect) Center() world.Pos {
 type Room struct {
 	Path  string // nas pastas, "" é a raiz
 	Label string // nome da placa quando não é o nome do arquivo (câmaras do interior)
+	Start int    // nas câmaras, a linha do arquivo onde a seção começa
 	Lines int
 	Dir   bool
 	Rect  Rect

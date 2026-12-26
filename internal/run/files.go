@@ -2,6 +2,7 @@ package run
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/nogaretti/detached-head/internal/dungeon"
 	"github.com/nogaretti/detached-head/internal/world"
@@ -104,7 +105,7 @@ func (r *Run) interiorFor(era int, path string) *interior {
 		file:  path,
 		era:   era,
 	}
-	r.populate(it)
+	r.populate(it, strings.Split(string(data), "\n"))
 	r.interiors[key] = it
 	return it
 }
@@ -120,7 +121,29 @@ func biggest(l dungeon.Level) dungeon.Room {
 	return best
 }
 
-func (r *Run) populate(it *interior) {
+// snippet escolhe uma linha "de verdade" da seção pra aparecer na batalha
+func snippet(lines []string, sec dungeon.Room, seed uint64) string {
+	type cand struct {
+		n    int
+		text string
+	}
+	var cands []cand
+	for n := sec.Start; n < sec.Start+sec.Lines && n <= len(lines); n++ {
+		t := strings.TrimSpace(lines[n-1])
+		if len(t) < 8 || len(t) > 60 || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "#") ||
+			strings.HasPrefix(t, "*") || strings.HasPrefix(t, "--") {
+			continue
+		}
+		cands = append(cands, cand{n, t})
+	}
+	if len(cands) == 0 {
+		return ""
+	}
+	c := cands[seed%uint64(len(cands))]
+	return fmt.Sprintf("linha %d: %s", c.n, c.text)
+}
+
+func (r *Run) populate(it *interior, lines []string) {
 	home := biggest(it.level)
 	age := len(r.Levels) - 1 - it.era
 	// em arquivo pequeno o centro da câmara pode ser onde o jogador aparece
@@ -137,6 +160,8 @@ func (r *Run) populate(it *interior) {
 		if at, dead := r.killedAt[it.file]; !dead || at > it.era {
 			bug := newBug(file, age)
 			bug.Pos = spot
+			bug.Where = home.Label
+			bug.Snippet = snippet(lines, home, hashOf("snip:"+it.file))
 			it.monsters = append(it.monsters, bug)
 		}
 	}
@@ -157,7 +182,10 @@ func (r *Run) populate(it *interior) {
 		if entrance || sec.Label == home.Label || hashOf("warn:"+it.file+"#"+sec.Label)%3 != 0 {
 			continue
 		}
-		it.monsters = append(it.monsters, newWarning(it.file, sec, age))
+		w := newWarning(it.file, sec, age)
+		w.Where = sec.Label
+		w.Snippet = snippet(lines, sec, hashOf("snip:"+w.ID))
+		it.monsters = append(it.monsters, w)
 	}
 }
 

@@ -29,6 +29,8 @@ type Monster struct {
 	Pos     world.Pos
 	Glitch  bool
 	Warning bool
+	Where   string // função/seção onde ele mora
+	Snippet string // uma linha de código dessa função
 }
 
 func hashOf(s string) uint64 {

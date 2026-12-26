@@ -88,3 +88,22 @@ func TestArquivoQueNaoExistiaVaiProReflog(t *testing.T) {
 		t.Fatal("o arquivo nao existia no passado, devia cair no reflog")
 	}
 }
+
+func TestBugMostraLinhaDeCodigo(t *testing.T) {
+	ls := threeEras()
+	for i := range ls {
+		for j := range ls[i].Era.Files {
+			ls[i].Era.Files[j].Hash = "h-" + ls[i].Era.Files[j].Path
+		}
+	}
+	src := fakeSource{"h-core.go": "package x\n\nfunc Grande() {\n\tresultado := calcula(42)\n\tif resultado < 0 {\n\t\tpanic(\"negativo\")\n\t}\n}\n"}
+	r := New(ls, src)
+	r.keyFile[2] = "core.go" // arquivo do hash sempre tem bug
+	it := r.interiorFor(2, "core.go")
+	for _, m := range it.monsters {
+		if m.ID == "core.go" && m.Snippet != "" && m.Where == "Grande" {
+			return
+		}
+	}
+	t.Errorf("o bug devia ter uma linha de codigo da funcao Grande: %+v", it.monsters[0])
+}

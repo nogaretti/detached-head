@@ -77,7 +77,16 @@ func (r *Run) CreatesParadox(m *Monster) bool {
 
 func (r *Run) startBattle(m *Monster) {
 	r.battle = &Battle{Enemy: m}
-	r.battle.say("%s apareceu!", m.Name)
+	switch {
+	case m.ID == mirrorID:
+		r.battle.say("alguem igual a voce bloqueia a origem.")
+	case m.Glitch:
+		r.battle.say("um glitch do tempo te encontrou.")
+	case m.Where != "" && !m.Warning:
+		r.battle.say("um bug saiu de %s!", m.Where)
+	default:
+		r.battle.say("%s apareceu!", m.Name)
+	}
 	r.battle.Intent = r.chooseIntent(m)
 }
 

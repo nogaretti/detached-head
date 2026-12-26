@@ -30,7 +30,7 @@ func Interior(file string, sections []Section) Level {
 		w, h := clampSize(RoomSize(sec.Lines * 3)) // função é menor que arquivo, então aumenta um pouco
 		r := g.rect(slot{col, row}, w, h, hash(file+"#"+sec.Name))
 		carve(m, r)
-		lvl.Rooms = append(lvl.Rooms, Room{Path: file, Label: sec.Name, Lines: sec.Lines, Rect: r})
+		lvl.Rooms = append(lvl.Rooms, Room{Path: file, Label: sec.Name, Start: sec.Start, Lines: sec.Lines, Rect: r})
 
 		c := r.Center()
 		if i > 0 {

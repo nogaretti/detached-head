@@ -104,18 +104,27 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	g.box(dst, px, py, pw, ph, colBackground, 1)
 
 	x, y := px+g.cellW*2, py+g.cellH
+	maxW := pw - g.cellW*4
 	line := func(s string, c color.Color) {
-		g.print(dst, x, y, s, c)
-		y += g.cellH
+		for _, l := range g.wrap(s, maxW) {
+			g.print(dst, x, y, l, c)
+			y += g.cellH
+		}
 	}
 
 	// inimigo
-	line(enemyTitle(r, m), colMonster)
 	era := fmt.Sprintf("era %d/%d", r.Era, len(r.Levels)-1)
 	if r.Era == len(r.Levels)-1 {
 		era = "HEAD"
 	}
-	g.print(dst, px+pw-g.cellW*2-text.Advance(era, g.face), y-g.cellH, era, colHUD)
+	g.print(dst, px+pw-g.cellW*2-text.Advance(era, g.face), y, era, colHUD)
+	line(enemyTitle(r, m), colMonster)
+	if m.Where != "" {
+		line("dentro de "+m.Where, colHUD)
+	}
+	if m.Snippet != "" {
+		line("› "+m.Snippet, colLabel)
+	}
 
 	big := g.bigFace
 	glyph := string(m.Glyph)
@@ -200,4 +209,25 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		g.print(dst, x+text.Advance(label+"  ", g.face), y, a.Desc, dc)
 		y += g.cellH
 	}
+}
+
+// wrap quebra o texto em linhas que cabem em maxW pixels
+func (g *Game) wrap(s string, maxW float64) []string {
+	if text.Advance(s, g.face) <= maxW {
+		return []string{s}
+	}
+	var out []string
+	cur := ""
+	for _, word := range strings.Fields(s) {
+		next := word
+		if cur != "" {
+			next = cur + " " + word
+		}
+		if text.Advance(next, g.face) > maxW && cur != "" {
+			out = append(out, cur)
+			next = "  " + word
+		}
+		cur = next
+	}
+	return append(out, cur)
 }
