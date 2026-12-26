@@ -83,8 +83,8 @@ func enemyTitle(r *run.Run, m *run.Monster) string {
 			file = file[:i]
 		}
 		return "WARNING em " + path.Base(file)
-	case m.Name == "???":
-		return "???"
+	case m.Boss():
+		return run.BossName + " · você, ontem à noite"
 	}
 	return fmt.Sprintf("BUG em %s", m.ID)
 }

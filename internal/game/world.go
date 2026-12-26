@@ -291,7 +291,7 @@ func (g *Game) monsterSprite(mo *run.Monster) *ebiten.Image {
 		return g.art.Glitch
 	case mo.Warning:
 		return g.art.Warning
-	case mo.Name == "???":
+	case mo.Boss():
 		return g.art.Mirror[mv.view][mv.frame()]
 	}
 	return g.art.Bug(mo.ID, unicode.IsUpper(mo.Glyph), mv.moving())
@@ -311,7 +311,7 @@ func (g *Game) drawMonster(dst *ebiten.Image, mo *run.Monster, px, py float64) {
 	if !mv.moving() {
 		lift = g.bob(mo.Pos.X + mo.Pos.Y)
 	}
-	g.drawSpriteFlip(dst, img, px, py+lift, g.zoom, tint, mv.flip && mo.Name == "???")
+	g.drawSpriteFlip(dst, img, px, py+lift, g.zoom, tint, mv.flip && mo.Boss())
 }
 
 // as placas com o nome das salas ficam na parede de cima
