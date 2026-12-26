@@ -1,9 +1,10 @@
-// Package run guarda o estado de uma partida: em que era o jogador tá, cargas de tempo, reflog, mensagens.
+// Package run guarda o estado de uma partida: em que era o jogador tá, vida, monstros, paradoxos, reflog.
 package run
 
 import (
 	"fmt"
 	"hash/fnv"
+	"math/rand/v2"
 	"sort"
 
 	"github.com/nogaretti/detached-head/internal/dungeon"
@@ -13,6 +14,9 @@ import (
 const (
 	MaxCharges    = 3
 	RechargeEvery = 20 // turnos pra recuperar uma carga
+	MaxHP         = 30
+	regenEvery    = 8
+	playerAtk     = 4
 	maxLog        = 50
 	maxEchoes     = 10
 )
@@ -22,22 +26,39 @@ type Run struct {
 	Era     int
 	World   *world.World
 	Charges int
+	HP      int
+	Dead    bool
+	Paradox int
+	Kills   int
 	Log     []string
 
 	reflog *dungeon.Level // != nil quando o jogador tá no reflog
 	back   world.Pos      // onde ele caiu, pra voltar perto quando sair
+
+	monsters  map[int][]*Monster
+	killedAt  map[string]int // arquivo -> primeira era em que o bug dele morreu
+	paradoxes []int          // era onde cada paradoxo foi criado
+	glitches  map[int]int    // quantos paradoxos já viraram glitch em cada era
+	rng       *rand.Rand
 }
 
 // New começa no HEAD (a última era).
 func New(levels []dungeon.Level) *Run {
 	era := len(levels) - 1
 	l := levels[era]
+	seed := hashOf(l.Era.Hash)
 	r := &Run{
-		Levels:  levels,
-		Era:     era,
-		World:   &world.World{Map: l.Map, Player: l.Start},
-		Charges: MaxCharges,
+		Levels:   levels,
+		Era:      era,
+		World:    &world.World{Map: l.Map, Player: l.Start},
+		Charges:  MaxCharges,
+		HP:       MaxHP,
+		monsters: map[int][]*Monster{},
+		killedAt: map[string]int{},
+		glitches: map[int]int{},
+		rng:      rand.New(rand.NewPCG(seed, seed>>1)),
 	}
+	r.ensureEra(era)
 	r.say("detached HEAD. o primeiro commit te espera no fundo do historico.")
 	return r
 }
@@ -59,20 +80,41 @@ func (r *Run) say(format string, args ...any) {
 	}
 }
 
+// Move anda ou, se tiver um monstro no caminho, ataca ele.
 func (r *Run) Move(d world.Pos) {
+	if r.Dead {
+		return
+	}
+	if m := r.monsterAt(r.World.Player.Add(d)); m != nil {
+		r.attack(m)
+		r.World.Turn++
+		r.afterTurn()
+		return
+	}
 	if !r.World.Move(d) {
 		return
 	}
 	if r.reflog != nil && r.World.Map.At(r.World.Player) == world.Portal {
 		r.leaveReflog()
 	}
-	r.endTurn()
+	r.afterTurn()
+}
+
+// Wait passa o turno sem fazer nada.
+func (r *Run) Wait() {
+	if r.Dead {
+		return
+	}
+	r.World.Turn++
+	r.afterTurn()
 }
 
 // Travel viaja uma era pro passado (dir = -1) ou pro futuro (dir = +1).
 func (r *Run) Travel(dir int) bool {
 	target := r.Era + dir
 	switch {
+	case r.Dead:
+		return false
 	case r.reflog != nil:
 		r.say("o tempo nao corre no reflog. ache o portal.")
 		return false
@@ -89,6 +131,7 @@ func (r *Run) Travel(dir int) bool {
 
 	r.Charges--
 	r.Era = target
+	r.ensureEra(target)
 	lvl := &r.Levels[target]
 	short := lvl.Era.Hash
 	if len(short) > 7 {
@@ -97,13 +140,14 @@ func (r *Run) Travel(dir int) bool {
 
 	if lvl.Map.Walkable(r.World.Player) {
 		r.World.Map = lvl.Map
+		r.landSafely()
 		r.say("%s -> %s: %q", direction(dir), short, lvl.Era.Message)
 	} else {
 		r.enterReflog()
 		r.say("esse lugar nao existia em %s. voce caiu no reflog.", short)
 	}
 	r.World.Turn++
-	r.endTurn()
+	r.tick()
 	return true
 }
 
@@ -112,6 +156,25 @@ func direction(dir int) string {
 		return "passado"
 	}
 	return "futuro"
+}
+
+// se chegou em cima de um monstro, vai pro chão livre mais perto
+func (r *Run) landSafely() {
+	if r.monsterAt(r.World.Player) == nil {
+		return
+	}
+	p := r.World.Player
+	for radius := 1; radius < 10; radius++ {
+		for dy := -radius; dy <= radius; dy++ {
+			for dx := -radius; dx <= radius; dx++ {
+				q := p.Add(world.Pos{X: dx, Y: dy})
+				if r.World.Map.Walkable(q) && r.monsterAt(q) == nil {
+					r.World.Player = q
+					return
+				}
+			}
+		}
+	}
 }
 
 func (r *Run) enterReflog() {
@@ -130,6 +193,7 @@ func (r *Run) leaveReflog() {
 	} else {
 		r.World.Player = r.Levels[r.Era].Start
 	}
+	r.landSafely()
 	r.say("voce escapou do reflog.")
 }
 
@@ -163,8 +227,22 @@ func (r *Run) lostFiles() []string {
 	return lost
 }
 
-func (r *Run) endTurn() {
-	if r.World.Turn%RechargeEvery == 0 && r.Charges < MaxCharges {
+func (r *Run) afterTurn() {
+	if r.reflog == nil {
+		r.enemyTurn()
+	}
+	if !r.Dead {
+		r.tick()
+	}
+}
+
+// regenera vida e carga temporal com o passar dos turnos
+func (r *Run) tick() {
+	t := r.World.Turn
+	if t%regenEvery == 0 && r.HP < MaxHP {
+		r.HP++
+	}
+	if t%RechargeEvery == 0 && r.Charges < MaxCharges {
 		r.Charges++
 		r.say("+1 carga temporal.")
 	}
