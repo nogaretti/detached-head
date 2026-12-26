@@ -2,7 +2,6 @@ package game
 
 import (
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/nogaretti/detached-head/internal/world"
 )
@@ -149,7 +148,7 @@ func (g *Game) drawHint(dst *ebiten.Image, bottomRow int) {
 	}
 	w := 0.0
 	for _, l := range g.hint.lines {
-		w = max(w, text.Advance(l, g.face))
+		w = max(w, g.adv(l))
 	}
 	sw := float64(dst.Bounds().Dx())
 	pad := g.cellW

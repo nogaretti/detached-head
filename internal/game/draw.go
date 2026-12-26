@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"math/rand/v2"
 	"path"
 	"strings"
@@ -242,11 +243,21 @@ func (g *Game) glyph(dst *ebiten.Image, x, y int, ch rune, c color.Color) {
 }
 
 func (g *Game) print(dst *ebiten.Image, px, py float64, s string, c color.Color) {
+	g.printScaled(dst, px, py, s, c, 1)
+}
+
+// printScaled desenha o texto k vezes maior que o normal (sempre em escala inteira, pra ficar nítido)
+func (g *Game) printScaled(dst *ebiten.Image, px, py float64, s string, c color.Color, k float64) {
 	op := &text.DrawOptions{}
-	op.GeoM.Translate(px, py)
+	op.GeoM.Scale(g.ui*k, g.ui*k)
+	op.GeoM.Translate(math.Round(px), math.Round(py))
 	op.ColorScale.ScaleWithColor(c)
 	text.Draw(dst, s, g.face, op)
 }
+
+func (g *Game) adv(s string) float64 { return text.Advance(s, g.face) * g.ui }
+
+func (g *Game) advScaled(s string, k float64) float64 { return g.adv(s) * k }
 
 // pinta a tela toda com uma cor semi-transparente
 func (g *Game) tint(dst *ebiten.Image, c color.RGBA, alpha float32) {
@@ -274,7 +285,7 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	x := pad
 	put := func(s string, c color.Color) {
 		g.print(dst, x, y, s, c)
-		x += text.Advance(s, g.face)
+		x += g.adv(s)
 	}
 
 	if r.InReflog() {
@@ -308,7 +319,7 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 	// o "onde você tá" usa o que sobrar da linha
 	where := g.whereAmI()
 	room := float64(dst.Bounds().Dx()) - x - pad
-	for len(where) > 3 && text.Advance(where, g.face) > room {
+	for len(where) > 3 && g.adv(where) > room {
 		where = string([]rune(where)[:len([]rune(where))-2]) + "…"
 		where = strings.TrimSuffix(strings.TrimSuffix(where, "……"), "…") + "…"
 	}
@@ -321,7 +332,7 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 		fmt.Sprintf("turno %d · , passado · . futuro", r.World.Turn),
 		fmt.Sprintf("turno %d", r.World.Turn),
 	} {
-		if w := text.Advance(help, g.face); x+pad+w <= right {
+		if w := g.adv(help); x+pad+w <= right {
 			g.print(dst, right-w, y, help, colHUD)
 			break
 		}
@@ -385,7 +396,7 @@ func (g *Game) drawStairsPrompt(dst *ebiten.Image, bottomRow int) {
 	default:
 		return
 	}
-	w := text.Advance(s, g.face)
+	w := g.adv(s)
 	x := (float64(dst.Bounds().Dx()) - w) / 2
 	y := float64(bottomRow-1) * g.cellH
 	g.box(dst, x-g.cellW, y-g.cellH*0.15, w+g.cellW*2, g.cellH*1.3, colBackground, 0.9)

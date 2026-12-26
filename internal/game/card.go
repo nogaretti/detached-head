@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 const cardFrames = 150
@@ -59,10 +58,7 @@ func (g *Game) drawCard(dst *ebiten.Image) {
 	g.box(dst, 0, y-g.cellH*0.8, sw, g.cellH*6.2, colBackground, 0.95*alpha)
 	fade := func(c ebitenColor) ebitenColor { return scaleAlpha(c, alpha) }
 
-	op := &text.DrawOptions{}
-	op.GeoM.Translate((sw-text.Advance(title, g.midFace))/2, y)
-	op.ColorScale.ScaleWithColor(fade(colOrigin))
-	text.Draw(dst, title, g.midFace, op)
+	g.printScaled(dst, (sw-g.advScaled(title, 2))/2, y, title, fade(colOrigin), 2)
 
 	y += g.cellH * 2.4
 	g.centered(dst, y, fmt.Sprintf("%s · %s", short, era.When.Format("02/01/2006")), fade(colHUD))

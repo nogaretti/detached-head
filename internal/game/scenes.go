@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 type scene int
@@ -51,7 +50,7 @@ func soundLabel(muted bool) string {
 
 func (g *Game) centered(dst *ebiten.Image, y float64, s string, c color.Color) {
 	sw := float64(dst.Bounds().Dx())
-	g.print(dst, (sw-text.Advance(s, g.face))/2, y, s, c)
+	g.print(dst, (sw-g.adv(s))/2, y, s, c)
 }
 
 func (g *Game) drawTitle(dst *ebiten.Image) {
@@ -65,13 +64,13 @@ func (g *Game) drawTitle(dst *ebiten.Image) {
 	if g.tick%150 < 6 {
 		jitter = g.cellW * float64(g.tick%3-1)
 	}
-	if text.Advance(logo[0], g.face) < sw-g.cellW*2 {
+	if g.adv(logo[0]) < sw-g.cellW*2 {
 		for i, l := range logo {
 			c := colPortal
 			if i%2 == 1 {
 				c = colGlitch
 			}
-			g.print(dst, (sw-text.Advance(l, g.face))/2+jitter, y, l, c)
+			g.print(dst, (sw-g.adv(l))/2+jitter, y, l, c)
 			y += g.cellH * 0.8
 		}
 	} else {
@@ -141,7 +140,7 @@ func (g *Game) drawHelp(dst *ebiten.Image) {
 
 	widest := 0.0
 	for _, l := range helpText {
-		widest = max(widest, text.Advance(l.s, g.face))
+		widest = max(widest, g.adv(l.s))
 	}
 	x := max(g.cellW, (float64(dst.Bounds().Dx())-widest)/2)
 

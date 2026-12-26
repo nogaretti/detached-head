@@ -1,22 +1,20 @@
 package game
 
 import (
-	"bytes"
 	"errors"
 	"image/color"
 	"math"
 
+	"github.com/hajimehoshi/bitmapfont/v3"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
-	"golang.org/x/image/font/gofont/gomono"
 
 	"github.com/nogaretti/detached-head/internal/dungeon"
 	"github.com/nogaretti/detached-head/internal/run"
 )
 
 const (
-	fontSize    = 18
 	flashFrames = 30
 )
 
@@ -52,12 +50,10 @@ type Game struct {
 	cardEra  int
 	cardLeft int
 
-	sfx     *sounds
-	bigFace *text.GoTextFace
-	midFace *text.GoTextFace
+	sfx *sounds
 
-	src          *text.GoTextFaceSource
-	face         *text.GoTextFace
+	face         *text.GoXFace
+	ui           float64 // escala inteira da fonte pixelada
 	scale        float64
 	cellW, cellH float64
 	pixel        *ebiten.Image
@@ -66,10 +62,6 @@ type Game struct {
 func New(levels []dungeon.Level, files run.Source, repoName string) (*Game, error) {
 	if len(levels) == 0 {
 		return nil, errors.New("nenhuma era pra jogar")
-	}
-	src, err := text.NewGoTextFaceSource(bytes.NewReader(gomono.TTF))
-	if err != nil {
-		return nil, err
 	}
 
 	pixel := ebiten.NewImage(1, 1)
@@ -81,7 +73,6 @@ func New(levels []dungeon.Level, files run.Source, repoName string) (*Game, erro
 		repoName:  repoName,
 		titleMenu: titleMenu(),
 		pauseMenu: pauseMenu(),
-		src:       src,
 		pixel:     pixel,
 		sfx:       newSounds(),
 	}
@@ -95,11 +86,11 @@ func (g *Game) setScale(s float64) {
 		return
 	}
 	g.scale = s
-	g.face = &text.GoTextFace{Source: g.src, Size: fontSize * s}
-	g.bigFace = &text.GoTextFace{Source: g.src, Size: fontSize * 4 * s}
-	g.midFace = &text.GoTextFace{Source: g.src, Size: fontSize * 2 * s}
-	g.cellW = math.Ceil(text.Advance("M", g.face))
-	g.cellH = math.Ceil(fontSize * 1.25 * s)
+	// fonte pixelada só fica nítida em escala inteira
+	g.ui = max(1, math.Round(s*1.6))
+	g.face = text.NewGoXFace(bitmapfont.Face)
+	g.cellW = 6 * g.ui
+	g.cellH = 16 * g.ui
 }
 
 func (g *Game) newRun() {

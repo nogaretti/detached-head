@@ -8,7 +8,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/nogaretti/detached-head/internal/run"
 )
@@ -122,7 +121,7 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	if r.Era == len(r.Levels)-1 {
 		era = "HEAD"
 	}
-	g.print(dst, px+pw-g.cellW*2-text.Advance(era, g.face), y, era, colHUD)
+	g.print(dst, px+pw-g.cellW*2-g.adv(era), y, era, colHUD)
 	line(enemyTitle(r, m), colMonster)
 	if m.Where != "" {
 		line("dentro de "+m.Where, colHUD)
@@ -131,16 +130,12 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		line("› "+m.Snippet, colLabel)
 	}
 
-	big := g.bigFace
 	glyph := string(m.Glyph)
 	gc := g.monsterCell(m).color
 	if (g.tick/30)%2 == 0 && m.Name == "???" {
 		gc = colPlayer
 	}
-	op := &text.DrawOptions{}
-	op.GeoM.Translate(px+(pw-text.Advance(glyph, big))/2, y)
-	op.ColorScale.ScaleWithColor(gc)
-	text.Draw(dst, glyph, big, op)
+	g.printScaled(dst, px+(pw-g.advScaled(glyph, 4))/2, y, glyph, gc, 4)
 	y += g.cellH * 4
 
 	barW := pw / 2
@@ -177,9 +172,9 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	g.bar(dst, x+g.cellW*4, y, barW*0.6, r.HP, r.MaxHP(), colHP)
 	fx := x + g.cellW*5 + barW*0.6
 	g.print(dst, fx, y, fmt.Sprintf("%d/%d   foco ", r.HP, r.MaxHP()), colHUD)
-	fx += text.Advance(fmt.Sprintf("%d/%d   foco ", r.HP, r.MaxHP()), g.face)
+	fx += g.adv(fmt.Sprintf("%d/%d   foco ", r.HP, r.MaxHP()))
 	g.print(dst, fx, y, strings.Repeat("●", r.Foco), colPortal)
-	g.print(dst, fx+text.Advance(strings.Repeat("●", r.Foco), g.face), y,
+	g.print(dst, fx+g.adv(strings.Repeat("●", r.Foco)), y,
 		strings.Repeat("○", r.MaxFoco()-r.Foco), colHUD)
 	y += g.cellH * 1.5
 
@@ -211,14 +206,14 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 			}
 		}
 		g.print(dst, x, y, label, c)
-		g.print(dst, x+text.Advance(label+"  ", g.face), y, a.Desc, dc)
+		g.print(dst, x+g.adv(label+"  "), y, a.Desc, dc)
 		y += g.cellH
 	}
 }
 
 // wrap quebra o texto em linhas que cabem em maxW pixels
 func (g *Game) wrap(s string, maxW float64) []string {
-	if text.Advance(s, g.face) <= maxW {
+	if g.adv(s) <= maxW {
 		return []string{s}
 	}
 	var out []string
@@ -228,7 +223,7 @@ func (g *Game) wrap(s string, maxW float64) []string {
 		if cur != "" {
 			next = cur + " " + word
 		}
-		if text.Advance(next, g.face) > maxW && cur != "" {
+		if g.adv(next) > maxW && cur != "" {
 			out = append(out, cur)
 			next = "  " + word
 		}

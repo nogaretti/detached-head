@@ -5,7 +5,6 @@ import (
 	"image/color"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 type textLine struct {
@@ -73,7 +72,7 @@ func (g *Game) drawScreen(dst *ebiten.Image, dark float32, every int, lines []te
 			break
 		}
 		if l.s != "" {
-			g.print(dst, (sw-text.Advance(l.s, g.face))/2, y, l.s, l.c)
+			g.print(dst, (sw-g.adv(l.s))/2, y, l.s, l.c)
 		}
 		y += g.cellH
 	}

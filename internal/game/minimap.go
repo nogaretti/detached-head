@@ -5,7 +5,6 @@ import (
 	"image/color"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/nogaretti/detached-head/internal/dungeon"
 	"github.com/nogaretti/detached-head/internal/world"
@@ -137,12 +136,12 @@ func (g *Game) drawLegend(dst *ebiten.Image, y float64, items []legendItem) {
 	gap := g.cellW * 3
 	total := 0.0
 	for _, it := range items {
-		total += text.Advance("■ "+it.label, g.face) + gap
+		total += g.adv("■ "+it.label) + gap
 	}
 	x := (float64(dst.Bounds().Dx()) - total + gap) / 2
 	for _, it := range items {
 		g.print(dst, x, y, "■", it.c)
-		g.print(dst, x+text.Advance("■ ", g.face), y, it.label, colHUD)
-		x += text.Advance("■ "+it.label, g.face) + gap
+		g.print(dst, x+g.adv("■ "), y, it.label, colHUD)
+		x += g.adv("■ "+it.label) + gap
 	}
 }

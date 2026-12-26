@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 // box desenha um retângulo semi-transparente
@@ -52,7 +51,7 @@ func (g *Game) drawObjective(dst *ebiten.Image) {
 	pad := g.cellW
 	w := 0.0
 	for _, l := range lines {
-		w = max(w, text.Advance(l.s, g.face))
+		w = max(w, g.adv(l.s))
 	}
 	x, y := pad, g.cellH*0.5
 	g.box(dst, x-pad/2, y-g.cellH*0.2, w+pad, float64(len(lines))*g.cellH+g.cellH*0.4, colBackground, 0.94)

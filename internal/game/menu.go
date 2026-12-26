@@ -3,7 +3,6 @@ package game
 import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 type menuItem struct {
@@ -63,7 +62,7 @@ func (g *Game) drawMenu(dst *ebiten.Image, m *menu, y float64) {
 	sw := float64(dst.Bounds().Dx())
 	widest := 0.0
 	for _, it := range m.items {
-		widest = max(widest, text.Advance("> "+it.label, g.face))
+		widest = max(widest, g.adv("> "+it.label))
 	}
 	x := (sw - widest) / 2
 
