@@ -46,6 +46,10 @@ type Run struct {
 
 	battle *Battle
 
+	autoPath   []world.Pos
+	autoTarget world.Pos
+	autoMap    *world.Map
+
 	changed  map[int][]string        // era -> arquivos que mudaram desde a anterior
 	keyFile  map[int]string          // era -> arquivo onde tá o hash da era anterior
 	unlocked map[int]bool            // eras do passado que já dá pra visitar
@@ -128,6 +132,7 @@ func (r *Run) Move(d world.Pos) {
 		r.leaveReflog()
 	}
 	r.pickKey()
+	r.pickHotfix()
 	r.checkOrigin()
 	if r.Won {
 		return

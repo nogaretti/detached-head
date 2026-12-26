@@ -19,6 +19,7 @@ type interior struct {
 	era      int
 	monsters []*Monster
 	key      *world.Pos // onde tá o hash da era anterior, se esse arquivo tem
+	hotfixes []world.Pos
 }
 
 func interiorKey(era int, file string) string {
@@ -141,6 +142,15 @@ func (r *Run) populate(it *interior) {
 	}
 
 	r.placeKey(it, home)
+
+	// às vezes tem um hotfix numa câmara do meio
+	if len(it.level.Rooms) > 1 && int(hashOf("hotfix:"+it.file)%100) < hotfixPct {
+		sec := it.level.Rooms[1+int(hashOf("hotfix-sala:"+it.file)%uint64(len(it.level.Rooms)-1))]
+		p := world.Pos{X: sec.Rect.X, Y: sec.Rect.Y}
+		if it.key == nil || *it.key != p {
+			it.hotfixes = append(it.hotfixes, p)
+		}
+	}
 
 	for _, sec := range it.level.Rooms {
 		entrance := sec.Rect.Contains(it.level.Start)
