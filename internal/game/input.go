@@ -18,8 +18,8 @@ var moveKeys = map[ebiten.Key]world.Pos{
 }
 
 const (
-	repeatDelay = 14 // frames segurando até começar a repetir
-	repeatEvery = 4
+	repeatDelay = 12 // frames segurando até começar a repetir
+	repeatEvery = 5
 )
 
 // pressed é true no frame em que a tecla desce e depois repete enquanto ela fica segurada

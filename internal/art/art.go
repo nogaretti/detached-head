@@ -27,12 +27,13 @@ const (
 const variants = 4
 
 type Set struct {
-	Player, Mirror, Warning, Glitch, Hash, Hotfix, Origin *ebiten.Image
-	StairsDown, StairsUp                                  *ebiten.Image
-	Portal                                                [2]*ebiten.Image
-	Heart, Foco, FocoEmpty                                *ebiten.Image
-	Sword, Heavy, Heal, CorruptIcon, Mimic                *ebiten.Image
-	Corrupt                                               *ebiten.Image
+	Player, Mirror                         [numViews][numFrames]*ebiten.Image
+	Warning, Glitch, Hash, Hotfix, Origin  *ebiten.Image
+	StairsDown, StairsUp                   *ebiten.Image
+	Portal                                 [2]*ebiten.Image
+	Heart, Foco, FocoEmpty                 *ebiten.Image
+	Sword, Heavy, Heal, CorruptIcon, Mimic *ebiten.Image
+	Corrupt                                *ebiten.Image
 
 	floors [numKinds][variants]*ebiten.Image
 	walls  [numKinds][variants]*ebiten.Image
@@ -65,8 +66,6 @@ func sprite(rows []string, swap map[rune]color.RGBA) *ebiten.Image {
 func Load() *Set {
 	red := map[rune]color.RGBA{'t': Palette['r'], 'T': Palette['R'], 'b': Palette['R'], 'B': Palette['0'], 'y': Palette['6']}
 	s := &Set{
-		Player:      sprite(player, nil),
-		Mirror:      sprite(player, red),
 		Warning:     sprite(warning, nil),
 		Glitch:      sprite(glitch, nil),
 		Hash:        sprite(hashCoin, nil),
@@ -86,6 +85,12 @@ func Load() *Set {
 		Corrupt:     ebiten.NewImageFromImage(corrupt()),
 		bugs:        map[string]*ebiten.Image{},
 	}
+	for v, frames := range playerFrames() {
+		for f, rows := range frames {
+			s.Player[v][f] = sprite(rows, nil)
+			s.Mirror[v][f] = sprite(rows, red)
+		}
+	}
 	for k := range numKinds {
 		for v := range variants {
 			s.floors[k][v] = ebiten.NewImageFromImage(floor(k, v))
@@ -95,12 +100,15 @@ func Load() *Set {
 	return s
 }
 
-// Bug é o besouro pintado com a cor da linguagem do arquivo.
-func (s *Set) Bug(file string, big bool) *ebiten.Image {
+// Bug é o besouro pintado com a cor da linguagem do arquivo. step escolhe o quadro das perninhas.
+func (s *Set) Bug(file string, big, step bool) *ebiten.Image {
 	ext := strings.ToLower(path.Ext(file))
 	key := ext
 	if big {
 		key += "!"
+	}
+	if step {
+		key += "~"
 	}
 	if img, ok := s.bugs[key]; ok {
 		return img
@@ -110,10 +118,17 @@ func (s *Set) Bug(file string, big bool) *ebiten.Image {
 	if big {
 		rows = bugBig
 	}
+	if step {
+		// as pernas do quadro de passo com a cabeça (e os chifres) do original
+		rows = append(append([]string{}, rows[:9]...), bugStep[9:]...)
+	}
 	img := sprite(rows, map[rune]color.RGBA{'x': main, 'X': shade})
 	s.bugs[key] = img
 	return img
 }
+
+// Hero é o jogador parado de frente, pros menus e telas.
+func (s *Set) Hero() *ebiten.Image { return s.Player[ViewDown][FrameIdle] }
 
 func (s *Set) Floor(k Kind, seed uint32) *ebiten.Image { return s.floors[k][seed%variants] }
 func (s *Set) Wall(k Kind, seed uint32) *ebiten.Image  { return s.walls[k][seed%variants] }

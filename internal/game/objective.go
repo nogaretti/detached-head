@@ -50,7 +50,7 @@ func (g *Game) targetSprite(sym rune) *ebiten.Image {
 	case '<':
 		return g.art.StairsUp
 	}
-	return g.art.Bug(g.run.File(), false)
+	return g.art.Bug(g.run.File(), false, false)
 }
 
 func (g *Game) drawObjective(dst *ebiten.Image) {

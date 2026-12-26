@@ -51,6 +51,10 @@ type Game struct {
 	zoomBias   float64
 	camX, camY float64
 	camMap     *world.Map
+	pl         mover
+	mons       map[*run.Monster]*mover
+	monsMap    *world.Map
+	parts      []particle
 
 	battleCur  int
 	hitEnemy   int
@@ -116,6 +120,8 @@ func (g *Game) newRun() {
 	g.hintLeft = 0
 	g.hintsSeen = map[string]bool{}
 	g.cardEra, g.cardLeft = g.run.Era, cardFrames
+	g.pl = mover{at: g.run.World.Player, m: g.run.World.Map}
+	g.parts = nil
 	g.scene = scenePlay
 }
 
@@ -176,6 +182,7 @@ func (g *Game) Update() error {
 	case scenePlay:
 		before := g.snap()
 		g.updatePlay()
+		g.trackMovers()
 		if g.scene == scenePlay {
 			g.playSounds(before)
 		}
@@ -233,7 +240,7 @@ func (g *Game) updatePlay() {
 			g.autoWalk = false
 			return
 		}
-		if g.tick%2 == 0 && !g.run.AutoStep(g.autoBrave) {
+		if g.tick%3 == 0 && !g.run.AutoStep(g.autoBrave) {
 			g.autoWalk = false
 			if g.run.Danger() && g.run.Battle() == nil {
 				g.run.Note("bug por perto! o auto parou. (t de novo segue mesmo assim)")

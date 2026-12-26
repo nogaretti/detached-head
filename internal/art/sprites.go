@@ -2,25 +2,6 @@ package art
 
 // Os sprites são 16x16, uma letra por pixel (cores em palette.go).
 
-var player = []string{
-	"................",
-	"......0000......",
-	"....00tttt00....",
-	"...0ttTTTTtt0...",
-	"...0tT0000Tt0...",
-	"...0tT0y0y0t0...",
-	"...0tT0000Tt0...",
-	"....0tTTTTt0....",
-	"...00bbbbbb00...",
-	"..0bb0bbbb0bb0..",
-	"..0bb0bbbb0bb0..",
-	"...00bbBBbb00...",
-	"....0bbbbbb0....",
-	"....0BB00BB0....",
-	"....000..000....",
-	"................",
-}
-
 // besouro: x/X viram a cor da linguagem do arquivo
 var bug = []string{
 	"................",

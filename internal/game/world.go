@@ -78,8 +78,8 @@ func (g *Game) tile() float64 { return art.TileSize * g.zoom }
 // a câmera desliza até o jogador; quando o mapa muda (viagem, porta) ela pula direto
 func (g *Game) updateCamera() {
 	t := g.tile()
-	p := g.run.World.Player
-	tx, ty := float64(p.X)*t, float64(p.Y)*t
+	fx, fy := g.pl.pos()
+	tx, ty := fx*t, fy*t
 	if g.camMap != g.run.World.Map || math.Abs(tx-g.camX) > t*10 || math.Abs(ty-g.camY) > t*10 {
 		g.camX, g.camY, g.camMap = tx, ty, g.run.World.Map
 		return
@@ -89,8 +89,17 @@ func (g *Game) updateCamera() {
 }
 
 func (g *Game) drawSprite(dst *ebiten.Image, img *ebiten.Image, px, py float64, scale float64, tint *[4]float32) {
+	g.drawSpriteFlip(dst, img, px, py, scale, tint, false)
+}
+
+// flip espelha na horizontal (o boneco andando pra esquerda)
+func (g *Game) drawSpriteFlip(dst *ebiten.Image, img *ebiten.Image, px, py float64, scale float64, tint *[4]float32, flip bool) {
 	op := &ebiten.DrawImageOptions{}
 	op.GeoM.Scale(scale, scale)
+	if flip {
+		op.GeoM.Scale(-1, 1)
+		op.GeoM.Translate(float64(img.Bounds().Dx())*scale, 0)
+	}
 	op.GeoM.Translate(math.Round(px), math.Round(py))
 	if tint != nil {
 		op.ColorScale.Scale(tint[0], tint[1], tint[2], tint[3])
@@ -166,33 +175,44 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 		px, py := screen(k)
 		g.drawSprite(dst, g.art.Hash, px, py+g.bob(1)*2, g.zoom, nil)
 	}
+	at := func(mv *mover) (float64, float64) {
+		fx, fy := mv.pos()
+		return ox + fx*t, oy + fy*t
+	}
 	for _, mo := range g.run.Monsters() {
-		px, py := screen(mo.Pos)
+		px, py := at(g.moverOf(mo))
 		g.drawMonster(dst, mo, px, py)
 	}
 
-	px, py := screen(g.run.World.Player)
+	px, py := at(&g.pl)
 	if g.run.Won {
 		g.drawSprite(dst, g.art.Glitch, px+float64(rand.IntN(3)-1)*g.zoom, py, g.zoom, nil)
 	} else {
-		g.drawSprite(dst, g.art.Player, px, py+g.bob(0), g.zoom, nil)
+		lift := g.pl.hop() * g.zoom
+		if !g.pl.moving() {
+			lift = g.bob(0)
+		}
+		g.drawSpriteFlip(dst, g.art.Player[g.pl.view][g.pl.frame()], px, py+lift, g.zoom, nil, g.pl.flip)
 	}
+	g.drawParticles(dst, ox, oy)
 }
 
 func (g *Game) monsterSprite(mo *run.Monster) *ebiten.Image {
+	mv := g.moverOf(mo)
 	switch {
 	case mo.Glitch:
 		return g.art.Glitch
 	case mo.Warning:
 		return g.art.Warning
 	case mo.Name == "???":
-		return g.art.Mirror
+		return g.art.Mirror[mv.view][mv.frame()]
 	}
-	return g.art.Bug(mo.ID, unicode.IsUpper(mo.Glyph))
+	return g.art.Bug(mo.ID, unicode.IsUpper(mo.Glyph), mv.moving())
 }
 
 func (g *Game) drawMonster(dst *ebiten.Image, mo *run.Monster, px, py float64) {
 	img := g.monsterSprite(mo)
+	mv := g.moverOf(mo)
 	var tint *[4]float32
 	switch {
 	case mo.Glitch:
@@ -200,7 +220,11 @@ func (g *Game) drawMonster(dst *ebiten.Image, mo *run.Monster, px, py float64) {
 	case mo.HP*2 < mo.MaxHP && (g.tick/10)%2 == 0:
 		tint = &[4]float32{1, 0.5, 0.5, 1} // machucado pisca avermelhado
 	}
-	g.drawSprite(dst, img, px, py+g.bob(mo.Pos.X+mo.Pos.Y), g.zoom, tint)
+	lift := mv.hop() * g.zoom
+	if !mv.moving() {
+		lift = g.bob(mo.Pos.X + mo.Pos.Y)
+	}
+	g.drawSpriteFlip(dst, img, px, py+lift, g.zoom, tint, mv.flip && mo.Name == "???")
 }
 
 // as placas com o nome das salas ficam na parede de cima

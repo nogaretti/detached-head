@@ -146,9 +146,9 @@ func (g *Game) helpIcon(title string) *ebiten.Image {
 	case "PARADOXOS":
 		return g.art.Glitch
 	case "BATALHA":
-		return g.art.Bug("x.go", false)
+		return g.art.Bug("x.go", false, false)
 	}
-	return g.art.Player
+	return g.art.Hero()
 }
 
 // helpPages quebra a ajuda em páginas que cabem na tela, sem cortar uma seção no meio

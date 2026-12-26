@@ -6,6 +6,8 @@ import (
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/nogaretti/detached-head/internal/art"
 )
 
 type textLine struct {
@@ -27,7 +29,7 @@ func (g *Game) drawDeath(dst *ebiten.Image) {
 		{g.stats(), colHUD},
 		{"", nil},
 		{"r tentar de novo · esc menu", colHUD},
-	}, g.art.Mirror, colMonster)
+	}, g.art.Mirror[art.ViewDown][art.FrameIdle], colMonster)
 }
 
 func (g *Game) drawEnding(dst *ebiten.Image) {

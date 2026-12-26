@@ -172,7 +172,7 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	if g.hitPlayer > 0 && g.hitPlayer%4 < 2 {
 		px += shake * 2
 	}
-	g.drawSprite(dst, g.art.Player, px, py+g.bob(0)*ps/g.zoom, ps, nil)
+	g.drawSprite(dst, g.art.Player[art.ViewSide][art.FrameIdle], px, py+g.bob(0)*ps/g.zoom, ps, nil)
 
 	// painel do inimigo
 	pad := g.cellW

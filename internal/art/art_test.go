@@ -1,12 +1,20 @@
 package art
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestSpritesBemFormados(t *testing.T) {
 	all := map[string][]string{
-		"player": player, "bug": bug, "bugBig": bugBig, "warning": warning, "glitch": glitch,
+		"bug": bug, "bugStep": bugStep, "bugBig": bugBig, "warning": warning, "glitch": glitch,
 		"hashCoin": hashCoin, "hotfix": hotfix, "origin": origin, "stairsDown": stairsDown,
 		"stairsUp": stairsUp, "portalA": portalA, "portalB": portalB,
+	}
+	for v, frames := range playerFrames() {
+		for f, rows := range frames {
+			all[fmt.Sprintf("player%d.%d", v, f)] = rows
+		}
 	}
 	for name, s := range all {
 		checkSprite(t, name, s, 16)

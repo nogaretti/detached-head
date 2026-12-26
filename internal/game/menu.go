@@ -81,7 +81,7 @@ func (g *Game) drawMenu(dst *ebiten.Image, m *menu, y float64) {
 			if (g.tick/20)%2 == 0 {
 				bob = -s
 			}
-			g.drawSprite(dst, g.art.Player, x-g.cellH-g.cellW, y+g.ui*4+bob, s, nil)
+			g.drawSprite(dst, g.art.Hero(), x-g.cellH-g.cellW, y+g.ui*4+bob, s, nil)
 			if it.hint != "" && x+bw+g.cellW+g.adv(it.hint) < sw {
 				g.print(dst, x+bw+g.cellW, y+g.ui*4, it.hint, colHUD)
 			}
