@@ -3,6 +3,7 @@ package run
 import (
 	"fmt"
 
+	"github.com/nogaretti/detached-head/internal/puzzle"
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
@@ -35,7 +36,17 @@ func (r *Run) Objective() Objective {
 			Target: r.Origin, HasTarget: true, Symbol: '◊',
 		}
 
+	case r.inVault:
+		return r.vaultObjective()
+
 	case r.inside != nil:
+		if door, ok := r.VaultDoor(); ok && r.inside.vaultHash {
+			return Objective{
+				Goal:   "dentro de " + r.inside.file,
+				Steps:  []string{"o hash tá trancado num cofre", "pise na porta do cofre e aperte enter"},
+				Target: door, HasTarget: true, Symbol: '#',
+			}
+		}
 		if key, ok := r.KeyPos(); ok {
 			return Objective{
 				Goal:   "dentro de " + r.inside.file,
@@ -132,4 +143,29 @@ func (r *Run) mirrorAlive() bool {
 		}
 	}
 	return false
+}
+
+func (r *Run) vaultObjective() Objective {
+	v := r.inside.vault
+	if key, ok := r.KeyPos(); ok && v.Solved {
+		return Objective{Goal: "cofre aberto", Steps: []string{"pegue a moeda do hash"}, Target: key, HasTarget: true, Symbol: '¤'}
+	}
+	if v.Solved {
+		return Objective{
+			Goal:   "cofre aberto",
+			Steps:  []string{"aperte , pra voltar no tempo (dá daqui mesmo)", "ou saia pelo alçapão"},
+			Target: v.Exit, HasTarget: true, Symbol: '<',
+		}
+	}
+	if v.Kind == puzzle.Conflict {
+		return Objective{Goal: "cofre: merge conflict", Steps: []string{
+			"empurre os blocos de conflito até os marcadores",
+			"backspace desfaz · r recomeça",
+		}}
+	}
+	return Objective{Goal: "cofre: testes quebrados", Steps: []string{
+		"enter em cima de um teste conserta ele...",
+		"...mas inverte os vizinhos em cruz. deixe todos verdes",
+		"backspace desfaz · r recomeça",
+	}}
 }

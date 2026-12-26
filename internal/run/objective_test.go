@@ -38,7 +38,7 @@ func TestObjetivoMudaComOEstado(t *testing.T) {
 func TestObjetivoDentroDeArquivo(t *testing.T) {
 	r := New(threeEras(), nil)
 	r.inside = coreWithBug(r, 2)
-	r.inside.key = nil
+	r.inside.key, r.inside.vaultHash = nil, false
 	if o := r.Objective(); o.Target != r.fileBug().Pos {
 		t.Errorf("devia apontar pro bug do arquivo: %+v", o)
 	}

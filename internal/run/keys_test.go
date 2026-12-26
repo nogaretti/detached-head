@@ -6,6 +6,7 @@ import (
 
 	"github.com/nogaretti/detached-head/internal/dungeon"
 	"github.com/nogaretti/detached-head/internal/history"
+	"github.com/nogaretti/detached-head/internal/puzzle"
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
@@ -89,28 +90,17 @@ func TestPegarOHash(t *testing.T) {
 	}
 	r.World.Player = roomOf(r.Levels[1], file).Rect.Center()
 	r.Interact()
-	key, ok := r.KeyPos()
-	if !ok {
-		t.Fatal("o arquivo com o hash não tem o ¤")
-	}
-	if r.Objective().Target != key {
-		t.Error("o objetivo devia apontar pro hash")
-	}
 	r.inside.monsters = nil
-
-	// anda até o hash pelo vizinho
-	for _, d := range []world.Pos{world.Left, world.Right, world.Up, world.Down} {
-		if p := key.Add(d); r.World.Map.At(p) == world.Floor {
-			r.World.Player = p
-			r.Move(world.Pos{X: -d.X, Y: -d.Y})
-			break
-		}
-	}
+	grabKey(t, r)
 	if !r.HasKey() {
 		t.Fatal("pisar no ¤ devia liberar a volta no tempo")
 	}
 	if _, ok := r.KeyPos(); ok {
 		t.Error("o hash some depois de pegar")
+	}
+	if r.inVault {
+		r.World.Player = r.Level().Stairs
+		r.Interact()
 	}
 	r.World.Player = r.Level().Stairs
 	r.Interact()
@@ -141,5 +131,69 @@ func TestBussolaNaoFicaTrocando(t *testing.T) {
 	}
 	if r.Objective().Target != first {
 		t.Error("a bússola trocou de alvo antes de vasculhar o primeiro")
+	}
+}
+
+// grabKey pega o hash do arquivo onde o jogador tá, resolvendo o cofre se tiver
+func grabKey(t *testing.T, r *Run) {
+	t.Helper()
+	if door, ok := r.VaultDoor(); ok {
+		if r.Objective().Target != door {
+			t.Error("o objetivo devia apontar pra porta do cofre")
+		}
+		r.World.Player = door
+		r.Interact()
+		solveVault(t, r)
+	}
+	key, ok := r.KeyPos()
+	if !ok {
+		t.Fatal("o arquivo com o hash não tem o ¤")
+	}
+	if r.Objective().Target != key {
+		t.Error("o objetivo devia apontar pro hash")
+	}
+	walkTo(t, r, key)
+}
+
+func walkTo(t *testing.T, r *Run, to world.Pos) {
+	t.Helper()
+	for range 500 {
+		if r.World.Player == to {
+			return
+		}
+		path := r.findPath(to)
+		if len(path) == 0 {
+			t.Fatalf("sem caminho até %v", to)
+		}
+		n := path[0]
+		r.Move(world.Pos{X: n.X - r.World.Player.X, Y: n.Y - r.World.Player.Y})
+	}
+	t.Fatalf("não chegou em %v", to)
+}
+
+// resolve o puzzle do cofre passando pelos comandos de verdade (Move e Interact)
+func solveVault(t *testing.T, r *Run) {
+	t.Helper()
+	v := r.Vault()
+	if v == nil {
+		t.Fatal("não entrou no cofre")
+	}
+	if v.Kind == puzzle.Conflict {
+		moves, ok := v.SolveConflict(r.World.Player, 3_000_000)
+		if !ok {
+			t.Fatal("cofre sem solução")
+		}
+		for _, d := range moves {
+			r.Move(d)
+		}
+	} else {
+		presses, _ := v.SolveTests()
+		for _, q := range presses {
+			walkTo(t, r, q)
+			r.Interact()
+		}
+	}
+	if !v.Solved {
+		t.Fatal("o cofre devia ter aberto")
 	}
 }

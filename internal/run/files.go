@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/nogaretti/detached-head/internal/dungeon"
+	"github.com/nogaretti/detached-head/internal/puzzle"
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
@@ -21,6 +22,10 @@ type interior struct {
 	monsters []*Monster
 	key      *world.Pos // onde tá o hash da era anterior, se esse arquivo tem
 	hotfixes []world.Pos
+
+	vault     *puzzle.Puzzle // cofre com o hash dentro (quando não fica no chão)
+	vaultDoor world.Pos
+	vaultHash bool // o hash ainda tá no cofre
 }
 
 func interiorKey(era int, file string) string {
@@ -42,12 +47,29 @@ func (r *Run) Interact() bool {
 	if r.busy() {
 		return false
 	}
+	if r.inVault {
+		v := r.inside.vault
+		if r.World.Map.At(r.World.Player) == world.StairsUp {
+			r.leaveVault()
+			return true
+		}
+		was := v.Solved
+		if v.Press(r.World.Player) {
+			r.World.Turn++
+			r.afterPuzzle(was)
+			r.tick()
+			return true
+		}
+		return false
+	}
 	switch r.World.Map.At(r.World.Player) {
 	case world.StairsDown:
 		return r.enterFile()
 	case world.StairsUp:
 		r.leaveFile()
 		return true
+	case world.VaultDoor:
+		return r.enterVault()
 	}
 	return false
 }
@@ -178,7 +200,7 @@ func (r *Run) populate(it *interior, lines []string) {
 	if len(it.level.Rooms) > 1 && int(hashOf("hotfix:"+it.file)%100) < hotfixPct {
 		sec := it.level.Rooms[1+int(hashOf("hotfix-sala:"+it.file)%uint64(len(it.level.Rooms)-1))]
 		p := world.Pos{X: sec.Rect.X, Y: sec.Rect.Y}
-		if it.key == nil || *it.key != p {
+		if (it.key == nil || *it.key != p) && (it.vault == nil || it.vaultDoor != p) {
 			it.hotfixes = append(it.hotfixes, p)
 		}
 	}
@@ -198,6 +220,9 @@ func (r *Run) populate(it *interior, lines []string) {
 // travelInFile viaja sem sair do arquivo: o jogador aparece na versão dele da outra era,
 // na mesma função se ela já existia. Se o arquivo inteiro não existia, cai no reflog.
 func (r *Run) travelInFile(dir, target int) {
+	if r.inVault {
+		r.leaveVault()
+	}
 	file := r.inside.file
 	section := ""
 	if room := r.inside.level.RoomAt(r.World.Player); room != nil {

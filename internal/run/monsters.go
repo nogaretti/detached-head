@@ -93,7 +93,7 @@ func glyphFor(name string, lines int) rune {
 // Monsters são os monstros do lugar atual. No reflog não tem.
 func (r *Run) Monsters() []*Monster {
 	switch {
-	case r.reflog != nil:
+	case r.reflog != nil || r.inVault:
 		return nil
 	case r.inside != nil:
 		return r.inside.monsters

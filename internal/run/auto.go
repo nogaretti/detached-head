@@ -42,6 +42,9 @@ func adjacent(a, b world.Pos) bool {
 }
 
 func (r *Run) findPath(to world.Pos) []world.Pos {
+	if v := r.Vault(); v != nil {
+		return v.Path(r.World.Player, to)
+	}
 	from := r.World.Player
 	prev := map[world.Pos]world.Pos{from: from}
 	queue := []world.Pos{from}
@@ -105,14 +108,14 @@ func (r *Run) Rest() int {
 
 // Hotfixes são os itens de cura do lugar atual.
 func (r *Run) Hotfixes() []world.Pos {
-	if r.inside != nil {
+	if r.inside != nil && !r.inVault {
 		return r.inside.hotfixes
 	}
 	return nil
 }
 
 func (r *Run) pickHotfix() {
-	if r.inside == nil {
+	if r.inside == nil || r.inVault {
 		return
 	}
 	for i, h := range r.inside.hotfixes {

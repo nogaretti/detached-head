@@ -118,12 +118,24 @@ func (r *Run) placeKey(it *interior, home dungeon.Room) {
 		first := it.level.Rooms[0].Rect
 		p = world.Pos{X: first.X + first.W - 1, Y: first.Y}
 	}
+	if r.wantsVault(it.era) {
+		it.vault = r.newVault(it.era)
+		it.vaultDoor = p
+		it.vaultHash = true
+		it.level.Map.Set(p, world.VaultDoor)
+		return
+	}
 	it.key = &p
 }
 
 // KeyPos é onde tá o hash, se o jogador tá no arquivo que tem ele.
 func (r *Run) KeyPos() (world.Pos, bool) {
-	if r.inside == nil || r.inside.key == nil {
+	switch {
+	case r.inside == nil:
+		return world.Pos{}, false
+	case r.inVault:
+		return r.inside.vault.Hash, r.inside.vaultHash
+	case r.inside.key == nil:
 		return world.Pos{}, false
 	}
 	return *r.inside.key, true
@@ -131,10 +143,12 @@ func (r *Run) KeyPos() (world.Pos, bool) {
 
 func (r *Run) pickKey() {
 	it := r.inside
-	if it == nil || it.key == nil || *it.key != r.World.Player {
+	key, ok := r.KeyPos()
+	if !ok || key != r.World.Player {
 		return
 	}
 	it.key = nil
+	it.vaultHash = false
 	r.unlocked[it.era-1] = true
 	short := r.Levels[it.era-1].Era.Hash
 	if len(short) > 7 {

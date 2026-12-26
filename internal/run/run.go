@@ -41,6 +41,7 @@ type Run struct {
 
 	src       Source
 	inside    *interior // != nil quando o jogador tá dentro de um arquivo
+	inVault   bool      // dentro do cofre do arquivo
 	door      world.Pos // a escada por onde ele entrou
 	interiors map[string]*interior
 
@@ -95,6 +96,8 @@ func (r *Run) Level() *dungeon.Level {
 	switch {
 	case r.reflog != nil:
 		return r.reflog
+	case r.inVault:
+		return r.vaultLevel()
 	case r.inside != nil:
 		return &r.inside.level
 	}
@@ -121,6 +124,10 @@ func (r *Run) busy() bool { return r.Over() || r.battle != nil }
 
 func (r *Run) Move(d world.Pos) {
 	if r.busy() {
+		return
+	}
+	if r.inVault {
+		r.moveInVault(d)
 		return
 	}
 	if m := r.monsterAt(r.World.Player.Add(d)); m != nil {
