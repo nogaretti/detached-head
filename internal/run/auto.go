@@ -72,9 +72,9 @@ func (r *Run) findPath(to world.Pos) []world.Pos {
 }
 
 // AutoStep anda um passo na direção do objetivo. Devolve false quando chegou,
-// não tem caminho ou tem perigo por perto (aí o jogador decide).
-func (r *Run) AutoStep() bool {
-	if r.busy() || r.Danger() {
+// não tem caminho ou tem perigo por perto (aí o jogador decide). Com brave, anda mesmo com perigo.
+func (r *Run) AutoStep(brave bool) bool {
+	if r.busy() || (r.Danger() && !brave) {
 		return false
 	}
 	o := r.Objective()

@@ -10,7 +10,7 @@ func TestAutoStepChegaNoObjetivo(t *testing.T) {
 	r := New(threeEras(), nil)
 	r.World.Player = r.Levels[2].Start
 	target := r.Objective().Target
-	for i := 0; i < 500 && r.AutoStep(); i++ {
+	for i := 0; i < 500 && r.AutoStep(false); i++ {
 	}
 	if r.World.Player != target && r.Battle() == nil && !r.Danger() {
 		t.Errorf("devia ter chegado no alvo %v, parou em %v", target, r.World.Player)
@@ -21,7 +21,7 @@ func TestAutoStepParaComPerigo(t *testing.T) {
 	r := New(threeEras(), nil)
 	m := setup(r, 2)
 	r.World.Player = m.Pos.Add(world.Pos{X: -3})
-	if r.AutoStep() {
+	if r.AutoStep(false) {
 		t.Error("com bug perto o auto não anda")
 	}
 }

@@ -47,6 +47,7 @@ type Game struct {
 	battleCur int
 	shake     int
 	autoWalk  bool
+	autoBrave bool
 
 	cardEra  int
 	cardLeft int
@@ -205,10 +206,10 @@ func (g *Game) updatePlay() {
 			g.autoWalk = false
 			return
 		}
-		if g.tick%2 == 0 && !g.run.AutoStep() {
+		if g.tick%2 == 0 && !g.run.AutoStep(g.autoBrave) {
 			g.autoWalk = false
 			if g.run.Danger() && g.run.Battle() == nil {
-				g.run.Note("bug por perto! o auto parou. (t continua)")
+				g.run.Note("bug por perto! o auto parou. (t de novo segue mesmo assim)")
 			}
 		}
 		return
@@ -221,7 +222,8 @@ func (g *Game) updatePlay() {
 			g.flash = flashFrames / 3
 		}
 	case inpututil.IsKeyJustPressed(ebiten.KeyT):
-		g.autoWalk = true
+		// se já tem bug perto quando aperta, é porque o jogador quer ir mesmo assim
+		g.autoWalk, g.autoBrave = true, g.run.Danger()
 	case inpututil.IsKeyJustPressed(ebiten.KeyZ):
 		g.run.Rest()
 	case pressed(ebiten.KeySpace):
