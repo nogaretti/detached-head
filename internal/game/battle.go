@@ -3,18 +3,25 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"path"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
+	"github.com/nogaretti/detached-head/internal/art"
 	"github.com/nogaretti/detached-head/internal/run"
 )
 
 var numberKeys = []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4, ebiten.Key5}
 
 func (g *Game) updateBattle(b *run.Battle) {
+	if !b.Done {
+		g.overBattle = 0
+	} else {
+		g.overBattle++
+	}
 	if b.Done {
 		if confirmPressed() {
 			g.run.EndBattle()
@@ -45,7 +52,15 @@ func (g *Game) act(a run.ActionInfo) {
 	if !a.Enabled {
 		return
 	}
+	b := g.run.Battle()
+	enemyHP, hp := b.Enemy.HP, g.run.HP
 	g.run.Act(a.Action)
+	if b.Enemy.HP < enemyHP {
+		g.hitEnemy = 14
+	}
+	if g.run.HP < hp {
+		g.hitPlayer = 14
+	}
 	g.shake = 8
 }
 
@@ -88,126 +103,199 @@ func intentColor(k run.IntentKind) color.Color {
 	return colHUDAccent
 }
 
+func (g *Game) intentIcon(k run.IntentKind) *ebiten.Image {
+	switch k {
+	case run.IntentHeavy:
+		return g.art.Heavy
+	case run.IntentReplicate:
+		return g.art.Heal
+	case run.IntentCorrupt:
+		return g.art.CorruptIcon
+	case run.IntentMimic:
+		return g.art.Mimic
+	}
+	return g.art.Sword
+}
+
 func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	r := g.run
 	m := b.Enemy
 	sw, sh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
+	u := g.ui
+	dst.Fill(colBackground)
 
-	g.tint(dst, colBackground, 0.88)
-
-	// painel no meio da tela, com borda
-	pw := min(sw-g.cellW*2, g.cellW*64)
-	ph := min(sh-g.cellH, g.cellH*26)
-	px, py := (sw-pw)/2, (sh-ph)/2
-	shake := 0.0
-	if g.shake > 0 {
-		shake = float64(g.shake%3-1) * g.scale * 2
+	// palco: parede de código do lugar ao fundo e chão embaixo
+	kind := art.KindRoom
+	switch {
+	case r.InFile():
+		kind = art.KindFile
+	case r.InReflog():
+		kind = art.KindReflog
 	}
-	px += shake
-	g.box(dst, px-2, py-2, pw+4, ph+4, colPortal, 0.9)
-	g.box(dst, px, py, pw, ph, colBackground, 1)
-
-	x, y := px+g.cellW*2, py+g.cellH
-	maxW := pw - g.cellW*4
-	line := func(s string, c color.Color) {
-		for _, l := range g.wrap(s, maxW) {
-			g.print(dst, x, y, l, c)
-			y += g.cellH
+	ts := g.zoom * 2
+	tile := art.TileSize * ts
+	stageY := sh * 0.42
+	for y := 0.0; y < stageY; y += tile {
+		for x := 0.0; x < sw; x += tile {
+			g.drawSprite(dst, g.art.Wall(kind, tileSeed(int(x/tile), int(y/tile))), x, y, ts, &[4]float32{0.55, 0.55, 0.6, 1})
+		}
+	}
+	for y := stageY; y < sh; y += tile {
+		for x := 0.0; x < sw; x += tile {
+			g.drawSprite(dst, g.art.Floor(kind, tileSeed(int(x/tile), int(y/tile))), x, y, ts, nil)
 		}
 	}
 
-	// inimigo
+	shake := 0.0
+	if g.shake > 0 {
+		shake = float64(g.shake%3-1) * u * 2
+	}
+
+	// inimigo grande à direita, pisca branco quando apanha
+	es := math.Floor(sh * 0.22 / 16)
+	ex, ey := sw*0.62-8*es, stageY-14*es
+	var tint *[4]float32
+	switch {
+	case b.Done:
+		// corrigido ou guardado no stash: some
+		a := float32(max(0, 30-g.overBattle)) / 30
+		tint = &[4]float32{a, a, a, a}
+	case g.hitEnemy > 0 && g.hitEnemy%4 < 2:
+		tint = &[4]float32{3, 3, 3, 1}
+		ex += shake * 2
+	}
+	g.drawSprite(dst, g.monsterSprite(m), ex, ey+g.bob(1)*es/g.zoom, es, tint)
+
+	// você à esquerda, menor e mais perto
+	ps := math.Floor(es * 0.75)
+	px, py := sw*0.18-8*ps, stageY+sh*0.05-6*ps
+	if g.hitPlayer > 0 && g.hitPlayer%4 < 2 {
+		px += shake * 2
+	}
+	g.drawSprite(dst, g.art.Player, px, py+g.bob(0)*ps/g.zoom, ps, nil)
+
+	// painel do inimigo
+	pad := g.cellW
+	maxW := min(sw*0.55, g.cellW*48)
+	lines := []textLine{{enemyTitle(r, m), colMonster}}
+	if m.Where != "" {
+		lines = append(lines, textLine{"dentro de " + m.Where, colHUD})
+	}
+	if m.Snippet != "" {
+		for _, l := range g.wrap("› "+m.Snippet, maxW-pad*2) {
+			lines = append(lines, textLine{l, colLabel})
+		}
+	}
+	bh := float64(len(lines)+1)*g.cellH + u*8
+	g.panel(dst, pad, pad, maxW, bh, colMonster)
+	y := pad + u*4
+	for _, l := range lines {
+		g.print(dst, pad*2, y, l.s, l.c)
+		y += g.cellH
+	}
+	x := pad * 2
+	x += g.icon(dst, g.art.Heart, x, y) + u*2
+	g.meter(dst, x, y, maxW*0.6, m.HP, m.MaxHP, colMonster)
+	g.print(dst, x+maxW*0.6+u*3, y, fmt.Sprintf("%d/%d", max(0, m.HP), m.MaxHP), colHUD)
 	era := fmt.Sprintf("era %d/%d", r.Era, len(r.Levels)-1)
 	if r.Era == len(r.Levels)-1 {
 		era = "HEAD"
 	}
-	g.print(dst, px+pw-g.cellW*2-g.adv(era), y, era, colHUD)
-	line(enemyTitle(r, m), colMonster)
-	if m.Where != "" {
-		line("dentro de "+m.Where, colHUD)
-	}
-	if m.Snippet != "" {
-		line("› "+m.Snippet, colLabel)
-	}
+	g.print(dst, pad+maxW-pad-g.adv(era), pad+u*4, era, colHUD)
 
-	glyph := string(m.Glyph)
-	gc := g.monsterColor(m)
-	if (g.tick/30)%2 == 0 && m.Name == "???" {
-		gc = colPlayer
-	}
-	g.printScaled(dst, px+(pw-g.advScaled(glyph, 4))/2, y, glyph, gc, 4)
-	y += g.cellH * 4
-
-	barW := pw / 2
-	g.print(dst, x, y, "♥", colMonster)
-	g.bar(dst, x+g.cellW*2, y, barW, m.HP, m.MaxHP, colMonster)
-	g.print(dst, x+g.cellW*3+barW, y, fmt.Sprintf("%d/%d", max(0, m.HP), m.MaxHP), colHUD)
-	y += g.cellH * 1.4
-
+	// balão da intenção, do lado do inimigo
 	if !b.Done && !r.Dead {
-		line("intenção: "+b.Intent.Text, intentColor(b.Intent.Kind))
-	}
-	if r.CreatesParadox(m) && !b.Done {
-		line("! você tá no passado: corrigir esse bug cria um PARADOXO.", colGlitch)
-		line("  git stash poupa ele e o futuro continua igual.", colHUD)
+		txt := b.Intent.Text
+		iw := g.adv(txt) + g.cellW*4
+		ix := min(sw-iw-pad, ex+16*es*0.8)
+		iy := ey - g.cellH*0.5
+		g.panel(dst, ix, iy, iw, g.cellH+u*8, intentColor(b.Intent.Kind).(color.RGBA))
+		g.icon(dst, g.intentIcon(b.Intent.Kind), ix+u*4, iy+u*4)
+		g.print(dst, ix+u*4+8*u+u*3, iy+u*4, txt, intentColor(b.Intent.Kind))
 	}
 
-	// log da luta
-	y += g.cellH * 0.5
-	g.box(dst, px+g.cellW, y-g.cellH*0.2, pw-g.cellW*2, 1, colWall, 1)
-	y += g.cellH * 0.3
-	for i, l := range b.Log {
+	// faixa de aviso de paradoxo
+	if r.CreatesParadox(m) && !b.Done {
+		warn := "! você tá no passado: corrigir esse bug cria um PARADOXO. o stash poupa."
+		wy := stageY + g.cellH*0.3
+		g.box(dst, 0, wy, sw, g.cellH+u*4, hex(0x2a0f26), 0.9)
+		g.print(dst, (sw-g.adv(fit(g, warn, sw-pad*2)))/2, wy+u*2, fit(g, warn, sw-pad*2), colGlitch)
+	}
+
+	// painel de baixo: log, você e o menu
+	menuH := g.cellH*9 + u*10
+	my := sh - menuH - pad
+	g.panel(dst, pad, my, sw-pad*2, menuH, colPortal)
+	y = my + u*4
+	for i, l := range lastN(b.Log, 2) {
 		c := colHUD
-		if i == len(b.Log)-1 {
+		if i == len(lastN(b.Log, 2))-1 {
 			c = colHUDAccent
 		}
-		line(l, c)
+		g.print(dst, pad*2, y, fit(g, l, sw-pad*4), c)
+		y += g.cellH
 	}
+	y += u * 2
 
-	// jogador e menu, presos embaixo do painel
-	y = py + ph - g.cellH*8
-	g.box(dst, px+g.cellW, y-g.cellH*0.4, pw-g.cellW*2, 1, colWall, 1)
-	g.print(dst, x, y, "@", colPlayer)
-	g.print(dst, x+g.cellW*2, y, "♥", colHP)
-	g.bar(dst, x+g.cellW*4, y, barW*0.6, r.HP, r.MaxHP(), colHP)
-	fx := x + g.cellW*5 + barW*0.6
-	g.print(dst, fx, y, fmt.Sprintf("%d/%d   foco ", r.HP, r.MaxHP()), colHUD)
-	fx += g.adv(fmt.Sprintf("%d/%d   foco ", r.HP, r.MaxHP()))
-	g.print(dst, fx, y, strings.Repeat("●", r.Foco), colPortal)
-	g.print(dst, fx+g.adv(strings.Repeat("●", r.Foco)), y,
-		strings.Repeat("○", r.MaxFoco()-r.Foco), colHUD)
-	y += g.cellH * 1.5
+	x = pad * 2
+	x += g.icon(dst, g.art.Heart, x, y) + u*2
+	g.meter(dst, x, y, g.cellW*10, r.HP, r.MaxHP(), colHP)
+	x += g.cellW*10 + u*3
+	hp := fmt.Sprintf("%d/%d", r.HP, r.MaxHP())
+	g.print(dst, x, y, hp, colHP)
+	x += g.adv(hp) + g.cellW*2
+	for i := range r.MaxFoco() {
+		img := g.art.FocoEmpty
+		if i < r.Foco {
+			img = g.art.Foco
+		}
+		x += g.icon(dst, img, x, y)
+	}
+	g.print(dst, x+g.cellW, y, r.Rank(), colLabel)
+	y += g.cellH + u*4
 
 	if b.Done {
-		line(b.Result, colOrigin)
-		y += g.cellH
-		line("[enter] continuar", colHUD)
+		g.print(dst, pad*2, y, fit(g, b.Result, sw-pad*4), colOrigin)
+		y += g.cellH * 1.5
+		kx := pad * 2
+		kx += g.keycap(dst, kx, y, "ENTER") + g.cellW
+		g.print(dst, kx, y, "continuar", colHUD)
 		return
 	}
 	if r.Dead {
 		return
 	}
 
-	for i, a := range g.run.Actions() {
-		label := fmt.Sprintf("%d %-11s", i+1, a.Name)
-		if a.Cost > 0 {
-			label += fmt.Sprintf(" (%d●)", a.Cost)
-		} else {
-			label += "     "
-		}
-		c, dc := colHUD, colHUD
+	// ações em duas colunas de botões
+	acts := g.run.Actions()
+	colW := (sw - pad*4) / 2
+	for i, a := range acts {
+		bx := pad*2 + float64(i%2)*colW
+		by := y + float64(i/2)*(g.cellH+u*6)
+		accent, fg := colPanelLight, colHUD
 		if !a.Enabled {
-			c, dc = colChecked, colChecked
+			fg = colChecked
 		}
 		if i == g.battleCur {
-			g.print(dst, x-g.cellW*1.5, y, ">", colPlayer)
+			accent = colPlayer
 			if a.Enabled {
-				c, dc = colPlayer, colHUDAccent
+				fg = colPlayer
 			}
 		}
-		g.print(dst, x, y, label, c)
-		g.print(dst, x+g.adv(label+"  "), y, a.Desc, dc)
-		y += g.cellH
+		g.panel(dst, bx, by-u*2, colW-pad, g.cellH+u*4, accent)
+		kx := bx + u*3
+		kx += g.keycap(dst, kx, by, fmt.Sprint(i+1)) + g.cellW
+		g.print(dst, kx, by, a.Name, fg)
+		ox := bx + colW - pad - u*4
+		for range a.Cost {
+			ox -= 8 * u
+			g.icon(dst, g.art.Foco, ox, by)
+		}
+	}
+	// descrição do botão escolhido
+	if g.battleCur < len(acts) {
+		dy := y + 3*(g.cellH+u*6)
+		g.print(dst, pad*2, dy, fit(g, "› "+acts[g.battleCur].Desc, sw-pad*4), colHUDAccent)
 	}
 }
 

@@ -51,10 +51,13 @@ type Game struct {
 	camX, camY float64
 	camMap     *world.Map
 
-	battleCur int
-	shake     int
-	autoWalk  bool
-	autoBrave bool
+	battleCur  int
+	hitEnemy   int
+	overBattle int // frames desde que a batalha acabou
+	hitPlayer  int
+	shake      int
+	autoWalk   bool
+	autoBrave  bool
 
 	cardEra  int
 	cardLeft int
@@ -122,6 +125,12 @@ func (g *Game) Update() error {
 	}
 	if g.shake > 0 {
 		g.shake--
+	}
+	if g.hitEnemy > 0 {
+		g.hitEnemy--
+	}
+	if g.hitPlayer > 0 {
+		g.hitPlayer--
 	}
 
 	switch g.scene {

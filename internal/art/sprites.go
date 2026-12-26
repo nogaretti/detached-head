@@ -268,3 +268,59 @@ var iconFocoEmpty = []string{
 	"..3333..",
 	"........",
 }
+
+// ícones de intenção na batalha (8x8)
+var iconSword = []string{
+	"......66",
+	".....665",
+	"....665.",
+	"y..665..",
+	".y665...",
+	"..y5....",
+	".y.y....",
+	"y...y...",
+}
+
+var iconHeavy = []string{
+	"66....66",
+	"566..665",
+	".566665.",
+	"..5665..",
+	"..5665..",
+	".y5..5y.",
+	"y......y",
+	"r......r",
+}
+
+var iconHeal = []string{
+	"........",
+	"...gg...",
+	"...gg...",
+	".gggggg.",
+	".gggggg.",
+	"...gg...",
+	"...gg...",
+	"........",
+}
+
+var iconCorrupt = []string{
+	"m...m..m",
+	".m.m..m.",
+	"..mmmm..",
+	".mmMMmm.",
+	"..mmmm..",
+	".m.m..m.",
+	"m..m...m",
+	"........",
+}
+
+var iconMimic = []string{
+	"..r.....",
+	".rr.....",
+	"rrrrrrr.",
+	".rr.....",
+	".....tt.",
+	"tttttttt",
+	".....tt.",
+	"......t.",
+}

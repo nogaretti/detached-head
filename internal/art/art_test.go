@@ -11,7 +11,8 @@ func TestSpritesBemFormados(t *testing.T) {
 	for name, s := range all {
 		checkSprite(t, name, s, 16)
 	}
-	for name, s := range map[string][]string{"heart": iconHeart, "foco": iconFoco, "focoVazio": iconFocoEmpty} {
+	for name, s := range map[string][]string{"heart": iconHeart, "foco": iconFoco, "focoVazio": iconFocoEmpty,
+		"espada": iconSword, "pesado": iconHeavy, "cura": iconHeal, "corrompe": iconCorrupt, "imita": iconMimic} {
 		checkSprite(t, name, s, 8)
 	}
 }

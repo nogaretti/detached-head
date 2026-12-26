@@ -31,6 +31,7 @@ type Set struct {
 	StairsDown, StairsUp                                  *ebiten.Image
 	Portal                                                [2]*ebiten.Image
 	Heart, Foco, FocoEmpty                                *ebiten.Image
+	Sword, Heavy, Heal, CorruptIcon, Mimic                *ebiten.Image
 	Corrupt                                               *ebiten.Image
 
 	floors [numKinds][variants]*ebiten.Image
@@ -64,21 +65,26 @@ func sprite(rows []string, swap map[rune]color.RGBA) *ebiten.Image {
 func Load() *Set {
 	red := map[rune]color.RGBA{'t': Palette['r'], 'T': Palette['R'], 'b': Palette['R'], 'B': Palette['0'], 'y': Palette['6']}
 	s := &Set{
-		Player:     sprite(player, nil),
-		Mirror:     sprite(player, red),
-		Warning:    sprite(warning, nil),
-		Glitch:     sprite(glitch, nil),
-		Hash:       sprite(hashCoin, nil),
-		Hotfix:     sprite(hotfix, nil),
-		Origin:     sprite(origin, nil),
-		StairsDown: sprite(stairsDown, nil),
-		StairsUp:   sprite(stairsUp, nil),
-		Portal:     [2]*ebiten.Image{sprite(portalA, nil), sprite(portalB, nil)},
-		Heart:      sprite(iconHeart, nil),
-		Foco:       sprite(iconFoco, nil),
-		FocoEmpty:  sprite(iconFocoEmpty, nil),
-		Corrupt:    ebiten.NewImageFromImage(corrupt()),
-		bugs:       map[string]*ebiten.Image{},
+		Player:      sprite(player, nil),
+		Mirror:      sprite(player, red),
+		Warning:     sprite(warning, nil),
+		Glitch:      sprite(glitch, nil),
+		Hash:        sprite(hashCoin, nil),
+		Hotfix:      sprite(hotfix, nil),
+		Origin:      sprite(origin, nil),
+		StairsDown:  sprite(stairsDown, nil),
+		StairsUp:    sprite(stairsUp, nil),
+		Portal:      [2]*ebiten.Image{sprite(portalA, nil), sprite(portalB, nil)},
+		Heart:       sprite(iconHeart, nil),
+		Foco:        sprite(iconFoco, nil),
+		FocoEmpty:   sprite(iconFocoEmpty, nil),
+		Sword:       sprite(iconSword, nil),
+		Heavy:       sprite(iconHeavy, nil),
+		Heal:        sprite(iconHeal, nil),
+		CorruptIcon: sprite(iconCorrupt, nil),
+		Mimic:       sprite(iconMimic, nil),
+		Corrupt:     ebiten.NewImageFromImage(corrupt()),
+		bugs:        map[string]*ebiten.Image{},
 	}
 	for k := range numKinds {
 		for v := range variants {
