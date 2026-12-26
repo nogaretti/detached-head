@@ -134,6 +134,7 @@ func (g *Game) trackMovers() {
 			delete(g.mons, mo)
 		}
 	}
+	g.trackBoxes()
 	g.updateParticles()
 }
 

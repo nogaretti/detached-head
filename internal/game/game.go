@@ -55,6 +55,9 @@ type Game struct {
 	mons       map[*run.Monster]*mover
 	monsMap    *world.Map
 	parts      []particle
+	boxes      []mover
+	boxMap     *world.Map
+	wasSolved  bool
 
 	battleCur  int
 	hitEnemy   int
@@ -255,7 +258,15 @@ func (g *Game) updatePlay() {
 		if g.run.Interact() {
 			g.flash = flashFrames / 3
 		}
+	case inpututil.IsKeyJustPressed(ebiten.KeyBackspace) && g.run.Vault() != nil:
+		g.run.VaultUndo()
+	case inpututil.IsKeyJustPressed(ebiten.KeyR) && g.run.Vault() != nil:
+		g.run.VaultReset()
 	case inpututil.IsKeyJustPressed(ebiten.KeyT):
+		if v := g.run.Vault(); v != nil && !v.Solved {
+			g.run.Note("o auto não resolve puzzle. essa é com você ;)")
+			break
+		}
 		// se já tem bug perto quando aperta, é porque o jogador quer ir mesmo assim
 		g.autoWalk, g.autoBrave = true, g.run.Danger()
 	case inpututil.IsKeyJustPressed(ebiten.KeyZ):

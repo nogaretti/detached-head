@@ -49,6 +49,8 @@ func (g *Game) targetSprite(sym rune) *ebiten.Image {
 		return g.art.StairsDown
 	case '<':
 		return g.art.StairsUp
+	case '#':
+		return g.art.VaultDoor
 	}
 	return g.art.Bug(g.run.File(), false, false)
 }

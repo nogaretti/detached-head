@@ -225,6 +225,10 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 				g.drawSprite(dst, g.art.StairsUp, px, py, g.zoom, nil)
 			case world.Portal:
 				g.drawSprite(dst, g.art.Portal[(g.tick/12)%2], px, py, g.zoom, nil)
+			case world.VaultDoor:
+				g.drawSprite(dst, g.art.VaultDoor, px, py, g.zoom, nil)
+			case world.Gate:
+				g.drawSprite(dst, g.art.Gate[(g.tick/8)%2], px, py, g.zoom, nil)
 			}
 			if corruption > 0 && tl == world.Floor && corrupted(p, g.tick, corruption) {
 				g.drawSprite(dst, g.art.Corrupt, px, py, g.zoom, nil)
@@ -236,6 +240,7 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 	}
 
 	g.drawPlates(dst, ox, oy, sw, sh)
+	g.drawVault(dst, ox, oy)
 
 	// itens e monstros por cima do chão
 	if g.run.OriginVisible() {

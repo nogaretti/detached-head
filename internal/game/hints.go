@@ -3,6 +3,7 @@ package game
 import (
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"github.com/nogaretti/detached-head/internal/puzzle"
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
@@ -47,6 +48,25 @@ var hints = []struct {
 		"cada sala é um arquivo. o alçapão dourado no meio é a porta.",
 		"pise nele e aperte enter pra entrar no arquivo.",
 	}}, func(g *Game) bool { return g.nearTile(world.StairsDown, 4) && !g.run.InFile() }},
+
+	{hint{"cofre", []string{
+		"a porta de metal com # é um COFRE: o hash tá trancado lá dentro.",
+		"pise nela e aperte enter. cada cofre é um puzzle.",
+	}}, func(g *Game) bool { return g.nearTile(world.VaultDoor, 5) }},
+
+	{hint{"conflito", []string{
+		"MERGE CONFLICT: empurre os blocos (<<< === >>>) até os marcadores amarelos.",
+		"só dá pra empurrar, não puxar. backspace desfaz, r recomeça.",
+	}}, func(g *Game) bool { v := g.run.Vault(); return v != nil && v.Kind == puzzle.Conflict && !v.Solved }},
+
+	{hint{"testes", []string{
+		"TESTES QUEBRADOS: enter num teste conserta ele, mas os vizinhos em cruz",
+		"invertem junto (teste frágil é assim). deixe todos verdes pra abrir o portão.",
+	}}, func(g *Game) bool { v := g.run.Vault(); return v != nil && v.Kind == puzzle.Tests && !v.Solved }},
+
+	{hint{"preso", []string{
+		"esse bloco travou num canto e não sai mais. backspace desfaz o empurrão.",
+	}}, func(g *Game) bool { v := g.run.Vault(); return v != nil && v.Stuck() }},
 
 	{hint{"dentro", []string{
 		"você tá DENTRO do arquivo. cada câmara é uma função do código.",

@@ -236,6 +236,9 @@ func (g *Game) whereAmI() string {
 	if g.run.InReflog() {
 		return "entre os commits"
 	}
+	if g.run.Vault() != nil {
+		return "cofre de " + path.Base(g.run.File())
+	}
 	r := g.run.Level().RoomAt(g.run.World.Player)
 	if g.run.InFile() {
 		if r == nil {
@@ -259,15 +262,26 @@ func (g *Game) whereAmI() string {
 // quando o jogador tá em cima de uma escada, diz o que o enter faz
 func (g *Game) drawStairsPrompt(dst *ebiten.Image, bottomRow int) {
 	var s string
+	v := g.run.Vault()
 	switch g.run.World.Map.At(g.run.World.Player) {
+	case world.VaultDoor:
+		s = "abrir o cofre"
+	case world.StairsUp:
+		s = "sair do arquivo"
+		if v != nil {
+			s = "sair do cofre"
+		}
+	case world.Floor:
+		if v == nil || v.Solved || v.PlateAt(g.run.World.Player) < 0 {
+			return
+		}
+		s = "consertar o teste (os vizinhos invertem)"
 	case world.StairsDown:
 		r := g.run.Level().RoomAt(g.run.World.Player)
 		if r == nil {
 			return
 		}
 		s = "entrar em " + path.Base(r.Path)
-	case world.StairsUp:
-		s = "sair do arquivo"
 	default:
 		return
 	}

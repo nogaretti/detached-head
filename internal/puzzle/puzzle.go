@@ -56,7 +56,7 @@ func (p *Puzzle) restore(s state) world.Pos {
 	return s.player
 }
 
-func (p *Puzzle) BoxAt(q world.Pos) int { return slices.Index(p.Boxes, q) }
+func (p *Puzzle) BoxAt(q world.Pos) int   { return slices.Index(p.Boxes, q) }
 func (p *Puzzle) PlateAt(q world.Pos) int { return slices.Index(p.Plates, q) }
 func (p *Puzzle) GoalAt(q world.Pos) bool { return slices.Contains(p.Goals, q) }
 

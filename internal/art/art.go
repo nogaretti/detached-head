@@ -27,13 +27,15 @@ const (
 const variants = 4
 
 type Set struct {
-	Player, Mirror                         [numViews][numFrames]*ebiten.Image
-	Warning, Glitch, Hash, Hotfix, Origin  *ebiten.Image
-	StairsDown, StairsUp                   *ebiten.Image
-	Portal                                 [2]*ebiten.Image
-	Heart, Foco, FocoEmpty                 *ebiten.Image
-	Sword, Heavy, Heal, CorruptIcon, Mimic *ebiten.Image
-	Corrupt                                *ebiten.Image
+	Player, Mirror                                        [numViews][numFrames]*ebiten.Image
+	Warning, Glitch, Hash, Hotfix, Origin                 *ebiten.Image
+	StairsDown, StairsUp                                  *ebiten.Image
+	Portal                                                [2]*ebiten.Image
+	Heart, Foco, FocoEmpty                                *ebiten.Image
+	Sword, Heavy, Heal, CorruptIcon, Mimic                *ebiten.Image
+	Corrupt                                               *ebiten.Image
+	VaultDoor, Block, BlockDone, Mark, TestFail, TestPass *ebiten.Image
+	Gate                                                  [2]*ebiten.Image
 
 	tops    [numKinds][variants]*ebiten.Image
 	tinted  map[tintKey]*ebiten.Image
@@ -97,6 +99,13 @@ func Load() *Set {
 		Mimic:       sprite(iconMimic, nil),
 		Corrupt:     ebiten.NewImageFromImage(corrupt()),
 		bugs:        map[string]*ebiten.Image{},
+		VaultDoor:   sprite(vaultDoor, nil),
+		Block:       sprite(conflictBlock, nil),
+		BlockDone:   sprite(conflictBlock, map[rune]color.RGBA{'r': Palette['t'], 'R': Palette['T'], 'g': Palette['t'], 'G': Palette['T']}),
+		Mark:        sprite(mergeMark, nil),
+		TestFail:    sprite(testFail, nil),
+		TestPass:    sprite(testPass, nil),
+		Gate:        [2]*ebiten.Image{sprite(gateBars, nil), sprite(gateBars, map[rune]color.RGBA{'r': Palette['m'], 'R': Palette['M']})},
 	}
 	for v, frames := range playerFrames() {
 		for f, rows := range frames {
