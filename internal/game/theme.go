@@ -27,4 +27,5 @@ var (
 	colHP          = hex(0x8fd18f)
 	colMonster     = hex(0xe5636f)
 	colMonsterHurt = hex(0x9c4750)
+	colOrigin      = hex(0xf5d76e)
 )

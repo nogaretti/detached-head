@@ -30,6 +30,9 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	p := w.Player
 	view := dungeon.Rect{X: p.X - cols/2, Y: p.Y - rows/2, W: cols, H: rows}
 	overlay := g.overlay(view)
+	if g.run.OriginVisible() {
+		overlay[g.run.Origin] = cell{'◊', colOrigin}
+	}
 	for _, m := range g.run.Monsters() {
 		overlay[m.Pos] = g.monsterCell(m)
 	}
@@ -49,7 +52,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 				ch, c = o.ch, o.color
 			}
 			if mp == p {
-				ch, c = '@', colPlayer
+				ch, c = g.playerCell()
 			}
 			if glitch > 0 && mp != p && rand.Float64() < glitch {
 				ch, c = glitchGlyphs[rand.IntN(len(glitchGlyphs))], colGlitch
@@ -64,9 +67,23 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		g.tint(screen, colGlitch, float32(g.flash)/flashFrames*0.25)
 	}
 	g.drawHUD(screen, rows)
-	if g.run.Dead {
+	switch {
+	case g.run.Won:
+		g.drawEnding(screen)
+	case g.run.Dead:
 		g.drawDeath(screen)
 	}
+}
+
+// depois do final o jogador vira o que ele sempre foi
+func (g *Game) playerCell() (rune, color.Color) {
+	if !g.run.Won {
+		return '@', colPlayer
+	}
+	if (g.tick/6)%2 == 0 {
+		return 'Ж', colGlitch
+	}
+	return 'Ж', colMonster
 }
 
 // chão corrompido pisca devagar; quanto mais paradoxo, mais tile corrompido
@@ -86,30 +103,6 @@ func (g *Game) monsterCell(m *run.Monster) cell {
 		return cell{m.Glyph, colMonsterHurt}
 	}
 	return cell{m.Glyph, colMonster}
-}
-
-func (g *Game) drawDeath(dst *ebiten.Image) {
-	g.tint(dst, colBackground, 0.85)
-	r := g.run
-	lines := []struct {
-		s string
-		c color.Color
-	}{
-		{"Segmentation fault (core dumped)", colMonster},
-		{"", nil},
-		{fmt.Sprintf("voce chegou ate a era %d de %d", r.Era, len(r.Levels)-1), colHUDAccent},
-		{fmt.Sprintf("%d bugs eliminados · %d paradoxos · %d turnos", r.Kills, r.Paradox, r.World.Turn), colHUD},
-		{"", nil},
-		{"r tentar de novo · q sair", colHUD},
-	}
-	sw, sh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
-	y := sh/2 - float64(len(lines))*g.cellH/2
-	for _, l := range lines {
-		if l.s != "" {
-			g.print(dst, (sw-text.Advance(l.s, g.face))/2, y, l.s, l.c)
-		}
-		y += g.cellH
-	}
 }
 
 type cell struct {
@@ -253,8 +246,11 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 		put("REFLOG   ", colPortal)
 	} else if era := r.Level().Era; era.Hash != "" {
 		tag := fmt.Sprintf("era %d/%d", r.Era, len(r.Levels)-1)
-		if r.Era == len(r.Levels)-1 {
+		switch r.Era {
+		case len(r.Levels) - 1:
 			tag = "HEAD"
+		case 0:
+			tag = "GENESE"
 		}
 		put(fmt.Sprintf("%s  %s  %s   ", tag, era.Hash[:7], era.When.Format("2006-01-02")), colHUDAccent)
 	}

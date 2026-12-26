@@ -24,8 +24,9 @@ type Game struct {
 	levels []dungeon.Level
 	run    *run.Run
 
-	tick  int
-	flash int // frames restantes do efeito de viagem
+	tick       int
+	flash      int // frames restantes do efeito de viagem
+	overFrames int // frames desde que o jogo acabou (morte ou final)
 
 	src          *text.GoTextFaceSource
 	face         *text.GoTextFace
@@ -72,10 +73,12 @@ func (g *Game) Update() error {
 		return ebiten.Termination
 	}
 
-	if g.run.Dead {
+	if g.run.Over() {
+		g.overFrames++
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
 			g.run = run.New(g.levels)
 			g.flash = flashFrames
+			g.overFrames = 0
 		}
 		return nil
 	}
