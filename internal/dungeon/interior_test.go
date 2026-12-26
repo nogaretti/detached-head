@@ -29,6 +29,20 @@ func TestInteriorConectado(t *testing.T) {
 			if !reach[r.Rect.Center()] {
 				t.Errorf("n=%d: camara %s isolada", n, r.Label)
 			}
+			// centro e cantos são onde o jogo põe coisas, pilar não pode cair ali
+			for _, p := range []world.Pos{r.Rect.Center(), {X: r.Rect.X, Y: r.Rect.Y},
+				{X: r.Rect.X + r.Rect.W - 1, Y: r.Rect.Y + r.Rect.H - 1}, {X: r.Rect.X + r.Rect.W - 1, Y: r.Rect.Y}} {
+				if !l.Map.Walkable(p) {
+					t.Errorf("n=%d: %v em %s nao e andavel", n, p, r.Label)
+				}
+			}
+		}
+		for y := range l.Map.H {
+			for x := range l.Map.W {
+				if p := (world.Pos{X: x, Y: y}); l.Map.Walkable(p) && !reach[p] {
+					t.Errorf("n=%d: chao %v ficou preso", n, p)
+				}
+			}
 		}
 	}
 }
