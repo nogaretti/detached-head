@@ -20,6 +20,7 @@ func (r Rect) Center() world.Pos {
 
 type Room struct {
 	Path  string // nas pastas, "" é a raiz
+	Label string // nome da placa quando não é o nome do arquivo (câmaras do interior)
 	Lines int
 	Dir   bool
 	Rect  Rect
@@ -27,11 +28,12 @@ type Room struct {
 
 // Level é o mapa de uma era.
 type Level struct {
-	Era   history.Era
-	Map   *world.Map
-	Rooms []Room
-	Notes []Note
-	Start world.Pos
+	Era    history.Era
+	Map    *world.Map
+	Rooms  []Room
+	Notes  []Note
+	Start  world.Pos
+	Stairs world.Pos // no interior, a escada de saída
 }
 
 func (l *Level) RoomAt(p world.Pos) *Room {
@@ -124,6 +126,11 @@ func (g grid) level(e history.Era, lay *layout) Level {
 	}
 
 	addWalls(m)
+	for _, r := range lvl.Rooms {
+		if !r.Dir {
+			m.Set(r.Rect.Center(), world.StairsDown)
+		}
+	}
 	lvl.Start = root.Center()
 	return lvl
 }
