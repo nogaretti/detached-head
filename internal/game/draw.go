@@ -72,6 +72,7 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 	}
 	if !g.run.Over() {
 		g.drawObjective(screen)
+		g.drawStairsPrompt(screen, rows)
 		g.drawHint(screen, rows)
 	}
 	g.drawHUD(screen, rows)
@@ -106,6 +107,9 @@ func (g *Game) monsterCell(m *run.Monster) cell {
 			return cell{m.Glyph, colGlitch}
 		}
 		return cell{m.Glyph, colCorrupt}
+	}
+	if m.Warning {
+		return cell{m.Glyph, colWarning}
 	}
 	if m.HP*2 < m.MaxHP {
 		return cell{m.Glyph, colMonsterHurt}
@@ -176,6 +180,8 @@ func plateSpot(m *world.Map, top dungeon.Rect, want int) (int, int) {
 
 func roomName(r dungeon.Room) string {
 	switch {
+	case r.Label != "":
+		return r.Label
 	case r.Dir && r.Path == "":
 		return "/"
 	case r.Dir:
@@ -192,13 +198,19 @@ func (g *Game) tileGlyph(t world.Tile) (rune, color.Color) {
 	reflog := g.run.InReflog()
 	switch t {
 	case world.Floor:
-		if reflog {
+		switch {
+		case reflog:
 			return '·', colReflogFloor
+		case g.run.InFile():
+			return '·', colFileFloor
 		}
 		return '·', colFloor
 	case world.Wall:
-		if reflog {
+		switch {
+		case reflog:
 			return '▒', colReflogWall
+		case g.run.InFile():
+			return '▓', colFileWall
 		}
 		return '#', colWall
 	case world.Portal:
@@ -206,6 +218,10 @@ func (g *Game) tileGlyph(t world.Tile) (rune, color.Color) {
 			return 'Ω', colPortal
 		}
 		return 'Ω', colPortalDim
+	case world.StairsDown:
+		return '>', colStairs
+	case world.StairsUp:
+		return '<', colStairs
 	}
 	return ' ', nil
 }
@@ -252,7 +268,7 @@ func (g *Game) drawHUD(dst *ebiten.Image, row int) {
 
 	if r.InReflog() {
 		put("REFLOG   ", colPortal)
-	} else if era := r.Level().Era; era.Hash != "" {
+	} else if era := r.Levels[r.Era].Era; era.Hash != "" {
 		put(fmt.Sprintf("%s  %s  %s   ", g.eraTag(), era.Hash[:7], era.When.Format("2006-01-02")), colHUDAccent)
 	}
 
@@ -306,6 +322,12 @@ func (g *Game) whereAmI() string {
 		return "entre os commits"
 	}
 	r := g.run.Level().RoomAt(g.run.World.Player)
+	if g.run.InFile() {
+		if r == nil {
+			return g.run.File()
+		}
+		return fmt.Sprintf("%s › %s (%d linhas)", path.Base(g.run.File()), r.Label, r.Lines)
+	}
 	switch {
 	case r == nil:
 		return "corredor"
@@ -317,4 +339,26 @@ func (g *Game) whereAmI() string {
 		return r.Path + " (binario)"
 	}
 	return fmt.Sprintf("%s (%d linhas)", r.Path, r.Lines)
+}
+
+// quando o jogador tá em cima de uma escada, diz o que o enter faz
+func (g *Game) drawStairsPrompt(dst *ebiten.Image, bottomRow int) {
+	var s string
+	switch g.run.World.Map.At(g.run.World.Player) {
+	case world.StairsDown:
+		r := g.run.Level().RoomAt(g.run.World.Player)
+		if r == nil {
+			return
+		}
+		s = "[enter] entrar em " + path.Base(r.Path)
+	case world.StairsUp:
+		s = "[enter] sair do arquivo"
+	default:
+		return
+	}
+	w := text.Advance(s, g.face)
+	x := (float64(dst.Bounds().Dx()) - w) / 2
+	y := float64(bottomRow-1) * g.cellH
+	g.box(dst, x-g.cellW, y-g.cellH*0.15, w+g.cellW*2, g.cellH*1.3, colBackground, 0.9)
+	g.print(dst, x, y, s, colStairs)
 }

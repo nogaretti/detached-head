@@ -28,4 +28,8 @@ var (
 	colMonster     = hex(0xe5636f)
 	colMonsterHurt = hex(0x9c4750)
 	colOrigin      = hex(0xf5d76e)
+	colStairs      = hex(0xf2a65a)
+	colWarning     = hex(0xd8a657)
+	colFileFloor   = hex(0x263040)
+	colFileWall    = hex(0x34405a)
 )

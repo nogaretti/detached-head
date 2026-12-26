@@ -94,12 +94,14 @@ func (g *Game) drawTitle(dst *ebiten.Image) {
 var helpText = []textLine{
 	{"OBJETIVO", colOrigin},
 	{"voce comeca no HEAD, o presente do repositorio.", colHUDAccent},
-	{"desca pelo historico, era por era, ate o primeiro commit", colHUDAccent},
-	{"e encontre a origem ◊.", colHUDAccent},
+	{"desca pelo historico, era por era, ate o primeiro commit.", colHUDAccent},
+	{"la, a origem ◊ ta escondida dentro do maior arquivo.", colHUDAccent},
 	{"", nil},
 	{"O MAPA", colOrigin},
 	{"pastas sao pracas (roxo), arquivos sao salas (azul).", colHUD},
 	{"quanto mais linhas o arquivo tem, maior a sala.", colHUD},
+	{"o > no meio da sala e a porta: enter entra no arquivo.", colHUD},
+	{"dentro, cada camara e uma funcao. o bug mora na maior.", colHUD},
 	{"letras vermelhas sao bugs: g e um bug de .go, M um .md enorme.", colHUD},
 	{"", nil},
 	{"VIAGEM NO TEMPO", colOrigin},
@@ -113,7 +115,7 @@ var helpText = []textLine{
 	{"", nil},
 	{"CONTROLES", colOrigin},
 	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar ataca", colHUD},
-	{"espaco espera · m mapa · esc pausa", colHUD},
+	{"enter usa escada · espaco espera · m mapa · esc pausa", colHUD},
 }
 
 func (g *Game) drawHelp(dst *ebiten.Image) {

@@ -167,6 +167,11 @@ func (g *Game) updatePlay() {
 	}
 
 	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter) ||
+		inpututil.IsKeyJustPressed(ebiten.KeyE):
+		if g.run.Interact() {
+			g.flash = flashFrames / 3
+		}
 	case pressed(ebiten.KeySpace):
 		g.run.Wait()
 	case inpututil.IsKeyJustPressed(ebiten.KeyComma):

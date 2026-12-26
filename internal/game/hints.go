@@ -3,6 +3,8 @@ package game
 import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"github.com/nogaretti/detached-head/internal/world"
 )
 
 const hintFrames = 60 * 7
@@ -22,10 +24,24 @@ var hints = []struct {
 		"aperte , pra voltar uma era no tempo.",
 	}}, func(g *Game) bool { return g.run.World.Turn == 0 && g.playFrames > 40 }},
 
+	{hint{"porta", []string{
+		"cada sala e um arquivo. o > no meio e a porta.",
+		"pise nele e aperte enter pra entrar no arquivo.",
+	}}, func(g *Game) bool { return g.nearTile(world.StairsDown, 4) && !g.run.InFile() }},
+
+	{hint{"dentro", []string{
+		"voce ta DENTRO do arquivo. cada camara e uma funcao do codigo.",
+		"o bug do arquivo mora na maior delas. a saida e o <.",
+	}}, func(g *Game) bool { return g.run.InFile() }},
+
 	{hint{"bug", []string{
 		"um bug! esbarre nele pra atacar.",
 		"a letra e a extensao do arquivo: g = .go, maiuscula = arquivo grande.",
-	}}, func(g *Game) bool { return g.monsterNear(6) }},
+	}}, func(g *Game) bool { return g.monsterNear(6, false) }},
+
+	{hint{"warning", []string{
+		"~ e um warning: fraco, mas ataca se voce chegar perto.",
+	}}, func(g *Game) bool { return g.monsterNear(6, true) }},
 
 	{hint{"reflog", []string{
 		"REFLOG: o lugar onde voce tava nao existia nessa era.",
@@ -39,7 +55,7 @@ var hints = []struct {
 
 	{hint{"genese", []string{
 		"GENESE: o primeiro commit do repositorio.",
-		"a origem ◊ fica na sala do maior arquivo. siga a bussola.",
+		"a origem ◊ ta dentro do maior arquivo. siga a bussola ate o >.",
 	}}, func(g *Game) bool { return g.run.Era == 0 && !g.run.InReflog() }},
 
 	{hint{"vida", []string{
@@ -48,11 +64,23 @@ var hints = []struct {
 	}}, func(g *Game) bool { return g.run.HP <= 10 }},
 }
 
-func (g *Game) monsterNear(r int) bool {
+func (g *Game) monsterNear(r int, warning bool) bool {
 	p := g.run.World.Player
 	for _, m := range g.run.Monsters() {
-		if max(abs(m.Pos.X-p.X), abs(m.Pos.Y-p.Y)) <= r {
+		if m.Warning == warning && max(abs(m.Pos.X-p.X), abs(m.Pos.Y-p.Y)) <= r {
 			return true
+		}
+	}
+	return false
+}
+
+func (g *Game) nearTile(t world.Tile, r int) bool {
+	p := g.run.World.Player
+	for dy := -r; dy <= r; dy++ {
+		for dx := -r; dx <= r; dx++ {
+			if g.run.World.Map.At(p.Add(world.Pos{X: dx, Y: dy})) == t {
+				return true
+			}
 		}
 	}
 	return false
@@ -68,6 +96,9 @@ func abs(n int) int {
 func (g *Game) updateHints() {
 	if g.hintLeft > 0 {
 		g.hintLeft--
+	}
+	if g.hintLeft > 60 { // não atropela a dica que tá na tela
+		return
 	}
 	for _, h := range hints {
 		if g.hintsSeen[h.id] || !h.when(g) {
@@ -91,7 +122,7 @@ func (g *Game) drawHint(dst *ebiten.Image, bottomRow int) {
 	pad := g.cellW
 	h := float64(len(g.hint.lines)) * g.cellH
 	x := (sw - w) / 2
-	y := float64(bottomRow)*g.cellH - h - g.cellH
+	y := float64(bottomRow)*g.cellH - h - g.cellH*2.5 // acima do aviso da escada
 
 	// some devagar no final
 	alpha := float32(min(1, float64(g.hintLeft)/40))
