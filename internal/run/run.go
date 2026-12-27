@@ -29,6 +29,7 @@ type Run struct {
 	Won       bool
 	Paradox   int
 	Kills     int
+	Stashes   int
 	Log       []string
 	Tutorial  bool // treino: sem warnings, cofre mais fácil e o passado sem monstro
 	Merged    bool // fez merge com o reflexo em vez de apagar ele

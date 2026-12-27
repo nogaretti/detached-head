@@ -215,6 +215,7 @@ func (r *Run) Act(a Action) {
 		r.say("você fez merge com HEAD@{1}.")
 		return
 	case ActStash:
+		r.Stashes++
 		r.removeHere(m)
 		b.Done, b.Result = true, fmt.Sprintf("você guardou %s com git stash. ninguém morreu.", m.Name)
 		r.say("%s foi pro stash.", m.Name)
