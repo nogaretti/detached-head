@@ -22,7 +22,9 @@ O autor é você.
 
 Quem aparece pra ajudar é o **ORIG_HEAD**, um fantasminha que o git cria pra guardar onde o HEAD tava
 antes de uma operação perigosa, e que pelo jeito existe faz tempo demais. Ele te guia pelo histórico até
-o primeiro commit, e a história vai sendo contada em cutscenes no caminho (com faixa de cinema, legenda e
+o primeiro commit, flutuando do seu lado pelo mapa. No caminho ele vai puxando assunto num balão
+(comenta as mensagens de commit de verdade do repo, reclama do reflog), e quanto mais fundo vocês descem,
+mais pesado fica o que ele deixa escapar. A história maior é contada em cutscenes (com faixa de cinema, legenda e
 cartão de capítulo), algumas delas acontecendo no próprio mapa.
 
 No fim tem um boss, com cena de entrada e fases. Quem ele é fica pra quem jogar, mas a luta termina numa
@@ -168,7 +170,10 @@ desenho tem o tamanho certo e só usa cores da paleta.
   e quando tem função demais junta sempre o par de vizinhas menor, pra função grande ficar com nome próprio.
 - **Reflog** gerado com autômato celular, com flood fill pra descartar as partes desconectadas
   e um túnel garantindo que o portal sempre é alcançável.
-- **Sons sintetizados no código** (onda quadrada, triangular e ruído), sem nenhum arquivo de áudio.
+- **Som todo sintetizado no código** (onda quadrada, triangular, ruído e um bumbo de seno), sem nenhum arquivo
+  de áudio: os efeitos e a trilha, que tem três músicas em loop (exploração, boss e cinema) trocando com fade.
+- **Escala pela janela.** A fonte e o zoom saem do tamanho da janela em pixels de verdade, então cabe mais ou menos
+  o mesmo tanto de coisa num notebook, num monitor 4k ou numa aba pequena do navegador.
 - **Lógica separada da renderização.** `world`, `dungeon` e `run` são Go puro e testável;
   só o pacote `game` conhece o [Ebitengine](https://ebitengine.org).
 
@@ -178,6 +183,7 @@ internal/
   pack/      empacota as eras pro navegador
   art/       paleta, sprites e tiles desenhados no código
   puzzle/    os cofres e o resolvedor deles
+  tutorial/  o repo de mentira do treino
   dungeon/   gera as masmorras e o reflog
   world/     mapa e movimento
   run/       estado da partida: viagem no tempo, combate, paradoxos
