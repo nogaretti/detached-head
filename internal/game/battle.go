@@ -135,7 +135,16 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	ext := strings.ToLower(path.Ext(r.File()))
 	ts := g.zoom * 2
 	tile := art.TileSize * ts
-	stageY := sh * 0.42
+	// o palco usa só o que sobra acima do painel de baixo
+	// em tela larga os botões vão em 3 colunas e o painel fica mais baixo
+	cols := 2
+	if sw/g.cellW >= 90 {
+		cols = 3
+	}
+	rows := (len(g.run.Actions()) + cols - 1) / cols
+	menuH := g.cellH*4.4 + float64(rows)*(g.cellH+u*6) + u*10
+	area := sh - menuH - g.cellW*2
+	stageY := math.Round(area * 0.58)
 	for y := 0.0; y < stageY; y += tile {
 		for x := 0.0; x < sw; x += tile {
 			g.drawSprite(dst, g.art.WallFace(kind, ext, tileSeed(int(x/tile), int(y/tile))), x, y, ts, &[4]float32{0.55, 0.55, 0.6, 1})
@@ -153,8 +162,8 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	}
 
 	// inimigo grande à direita, pisca branco quando apanha
-	es := math.Floor(sh * 0.22 / 16)
-	ex, ey := sw*0.62-8*es, stageY-14*es
+	es := max(2, math.Floor(area*0.5/16))
+	ex, ey := sw*0.62-8*es, stageY-13*es
 	var tint *[4]float32
 	switch {
 	case b.Done:
@@ -175,7 +184,7 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 
 	// você à esquerda, menor e mais perto
 	ps := math.Floor(es * 0.75)
-	px, py := sw*0.18-8*ps, stageY+sh*0.05-6*ps
+	px, py := sw*0.18-8*ps, stageY+area*0.04-6*ps
 	if g.hitPlayer > 0 && g.hitPlayer%4 < 2 {
 		px += shake * 2
 	}
@@ -247,7 +256,6 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	}
 
 	// painel de baixo: log, você e o menu
-	menuH := g.cellH*9 + u*10
 	my := sh - menuH - pad
 	g.panel(dst, pad, my, sw-pad*2, menuH, colPortal)
 	y = my + u*4
@@ -292,10 +300,10 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 
 	// ações em duas colunas de botões
 	acts := g.run.Actions()
-	colW := (sw - pad*4) / 2
+	colW := (sw - pad*4) / float64(cols)
 	for i, a := range acts {
-		bx := pad*2 + float64(i%2)*colW
-		by := y + float64(i/2)*(g.cellH+u*6)
+		bx := pad*2 + float64(i%cols)*colW
+		by := y + float64(i/cols)*(g.cellH+u*6)
 		accent, fg := colPanelLight, colHUD
 		if !a.Enabled {
 			fg = colChecked
@@ -321,7 +329,7 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	}
 	// descrição do botão escolhido
 	if g.battleCur < len(acts) {
-		dy := y + 3*(g.cellH+u*6)
+		dy := y + float64(rows)*(g.cellH+u*6)
 		g.print(dst, pad*2, dy, fit(g, "› "+acts[g.battleCur].Desc, sw-pad*4), colHUDAccent)
 	}
 }
