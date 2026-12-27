@@ -6,12 +6,12 @@ import (
 )
 
 const (
-	mirrorHP  = 40
+	mirrorHP  = 36
 	mirrorAtk = 4
 	mirrorID  = "origem"
 	// BossName é como o reflexo se apresenta: a posição do HEAD um passo antes no reflog
 	BossName   = "HEAD@{1}"
-	mergeBelow = 35 // % de vida do boss abaixo do qual aparece o git merge
+	mergeBelow = 40 // % de vida do boss abaixo do qual aparece o git merge
 )
 
 // a origem fica dentro do maior arquivo do primeiro commit, onde o primeiro bug nasceu

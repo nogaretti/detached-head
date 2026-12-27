@@ -269,7 +269,11 @@ func (r *Run) enemyAct(m *Monster) {
 	case IntentAttack:
 		hit(r.roll(m.Atk))
 	case IntentHeavy:
-		hit(r.roll(m.Atk) * 2)
+		if m.ID == mirrorID {
+			hit(r.roll(m.Atk) + 3) // o force push de ontem dói, mas não pode acabar com quem poupou todo mundo
+		} else {
+			hit(r.roll(m.Atk) * 2)
+		}
 	case IntentReplicate:
 		heal := max(2, m.MaxHP/replicateFrac)
 		m.HP = min(m.MaxHP, m.HP+heal)
