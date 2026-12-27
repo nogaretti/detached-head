@@ -28,6 +28,7 @@ func (g *Game) drawDeath(dst *ebiten.Image) {
 		{fmt.Sprintf("você chegou até a era %d de %d", r.Era, len(r.Levels)-1), colHUDAccent},
 		{g.stats(), colHUD},
 		{"", nil},
+		{"ORIG_HEAD: levanta. eu guardei onde você tava.", hex(0xc58fdb)},
 		{"r tentar de novo · esc menu", colHUD},
 	}, g.art.Mirror[art.ViewDown][art.FrameIdle], colMonster)
 }
@@ -45,29 +46,41 @@ func (g *Game) drawEnding(dst *ebiten.Image) {
 	}
 	origin := textLine{fmt.Sprintf("commit inicial  %s  %q", short, first.Message), colOrigin}
 
-	if r.Paradox <= 1 {
+	switch {
+	case r.Merged && r.Paradox == 0:
 		g.drawScreen(dst, 0.9, 30, []textLine{
 			{"HEAD REATADO", colPortal},
 			{"", nil},
 			origin,
-			{"você chegou na origem sem deixar rastro no passado.", colHUDAccent},
+			{"você chegou na origem sem deixar rastro e fez as pazes com quem você era.", colHUDAccent},
 			{"sem paradoxo, sem corrupção. o loop quebrou.", colHUDAccent},
 			{"", nil},
 			{g.stats(), colHUD},
 			{"r jogar de novo · esc menu", colHUD},
-		}, g.art.Orig[(g.tick/20)%2], colPortal)
-		return
+		}, g.art.Hero(), colPortal)
+	case r.Merged:
+		g.drawScreen(dst, 0.9, 30, []textLine{
+			{"MERGE COM CONFLITOS", colOrigin},
+			{"", nil},
+			origin,
+			{fmt.Sprintf("você lembra de tudo. mas %d paradoxos ficaram no histórico.", r.Paradox), colHUDAccent},
+			{"quem poupa os bugs do passado (git stash) fecha sem cicatriz.", colHUD},
+			{"", nil},
+			{g.stats(), colHUD},
+			{"r jogar de novo · esc menu", colHUD},
+		}, g.art.Orig[(g.tick/20)%2], colOrigin)
+	default:
+		g.drawScreen(dst, 0.9, 30, []textLine{
+			{"O LOOP CONTINUA", colGlitch},
+			{"", nil},
+			origin,
+			{fmt.Sprintf("%d paradoxos, contando HEAD@{1}. o pager vai tocar de novo às 03:12.", r.Paradox), colHUDAccent},
+			{"tinha outro jeito de terminar aquela luta.", colHUD},
+			{"", nil},
+			{g.stats(), colHUD},
+			{"r jogar de novo · esc menu", colHUD},
+		}, g.art.Glitch, colGlitch)
 	}
-	g.drawScreen(dst, 0.9, 30, []textLine{
-		{"O LOOP CONTINUA", colGlitch},
-		{"", nil},
-		origin,
-		{fmt.Sprintf("%d paradoxos. o pager vai tocar de novo às 03:12.", r.Paradox), colHUDAccent},
-		{"quem poupa os bugs do passado (git stash) não deixa rastro.", colHUD},
-		{"", nil},
-		{g.stats(), colHUD},
-		{"r jogar de novo · esc menu", colHUD},
-	}, g.art.Glitch, colGlitch)
 }
 
 // escurece a tela e mostra as linhas no centro, uma de cada vez (every = frames por linha)
