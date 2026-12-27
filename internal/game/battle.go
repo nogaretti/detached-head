@@ -14,7 +14,7 @@ import (
 	"github.com/nogaretti/detached-head/internal/run"
 )
 
-var numberKeys = []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4, ebiten.Key5}
+var numberKeys = []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4, ebiten.Key5, ebiten.Key6}
 
 func (g *Game) updateBattle(b *run.Battle) {
 	if !b.Done {
@@ -165,7 +165,13 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		tint = &[4]float32{3, 3, 3, 1}
 		ex += shake * 2
 	}
-	g.drawSprite(dst, g.monsterSprite(m), ex, ey+g.bob(1)*es/g.zoom, es, tint)
+	if m.Boss() {
+		// o boss é você de lado, virado pra você, e um pouco maior
+		bs := math.Floor(es * 1.15)
+		g.drawSpriteFlip(dst, g.art.Mirror[art.ViewSide][art.FrameIdle], ex-(bs-es)*8, ey-(bs-es)*14+g.bob(1)*bs/g.zoom, bs, tint, true)
+	} else {
+		g.drawSprite(dst, g.monsterSprite(m), ex, ey+g.bob(1)*es/g.zoom, es, tint)
+	}
 
 	// você à esquerda, menor e mais perto
 	ps := math.Floor(es * 0.75)
@@ -190,8 +196,14 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	bh := float64(len(lines)+1)*g.cellH + u*8
 	g.panel(dst, pad, pad, maxW, bh, colMonster)
 	y := pad + u*4
-	for _, l := range lines {
-		g.print(dst, pad*2, y, l.s, l.c)
+	for i, l := range lines {
+		x := pad * 2
+		if i == 0 && m.Boss() {
+			g.box(dst, x, y+u, g.adv("BOSS")+u*4, g.cellH-u*2, colMonster, 1)
+			g.print(dst, x+u*2, y-u, "BOSS", colPanelEdge)
+			x += g.adv("BOSS") + u*4 + g.cellW
+		}
+		g.print(dst, x, y, l.s, l.c)
 		y += g.cellH
 	}
 	x := pad * 2
@@ -213,6 +225,17 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		g.panel(dst, ix, iy, iw, g.cellH+u*8, intentColor(b.Intent.Kind).(color.RGBA))
 		g.icon(dst, g.intentIcon(b.Intent.Kind), ix+u*4, iy+u*4)
 		g.print(dst, ix+u*4+8*u+u*3, iy+u*4, txt, intentColor(b.Intent.Kind))
+	}
+
+	// borda vermelha pulsando na luta do boss
+	if m.Boss() && !b.Done {
+		a := float32(0.25 + 0.2*math.Sin(float64(g.tick)/12))
+		for i := range 4 {
+			w := float64(i+1) * u * 3
+			g.box(dst, 0, 0, w, sh, colMonster, a/4)
+			g.box(dst, sw-w, 0, w, sh, colMonster, a/4)
+			g.box(dst, 0, 0, sw, w, colMonster, a/4)
+		}
 	}
 
 	// faixa de aviso de paradoxo
@@ -276,6 +299,9 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		accent, fg := colPanelLight, colHUD
 		if !a.Enabled {
 			fg = colChecked
+		}
+		if a.Action == run.ActMerge {
+			accent, fg = colPortal, colPortal
 		}
 		if i == g.battleCur {
 			accent = colPlayer
