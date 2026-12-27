@@ -36,6 +36,8 @@ type Run struct {
 	Tutorial  bool // treino: sem warnings, cofre mais fácil e o passado sem monstro
 	Returning bool // já achou a origem e tá subindo de volta pro HEAD
 	Closed    int  // buracos fechados na subida
+	Conflicts int  // conflitos que o merge deixou na subida
+	Resolved  int  // e quantos já foram resolvidos
 	Merged    bool // fez merge com o reflexo em vez de apagar ele
 
 	// a origem fica dentro de OriginFile na era 0; Origin só é conhecido depois de entrar lá

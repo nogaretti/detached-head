@@ -53,6 +53,8 @@ func (g *Game) targetSprite(sym rune) *ebiten.Image {
 		return g.art.VaultDoor
 	case 'Ж':
 		return g.art.Glitch
+	case 'X':
+		return g.art.Block
 	case '?':
 		return g.art.Orig[0]
 	}

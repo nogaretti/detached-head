@@ -331,6 +331,14 @@ func (g *Game) confessionBeats() []beat {
 // climbStory é a cena na origem, que abre a subida, e a da chegada no HEAD
 func (g *Game) climbStory() {
 	o, r, w := origName, g.run, picWorld
+	if g.storySeen["subida"] {
+		// quem resolve e sobe correndo não perde nenhuma: elas esperam a vez
+		for n := 1; n <= r.Resolved; n++ {
+			if g.memoryScene(n) {
+				return
+			}
+		}
+	}
 	if r.Era == len(r.Levels)-1 && r.Holes() == 0 {
 		if r.Merged {
 			g.interlude("casa",
@@ -380,8 +388,17 @@ func (g *Game) climbStory() {
 		if len(r.Stashed()) > 0 {
 			beats = append(beats, beat{pic: w, who: o, text: "e você não vai sozinho. quem você guardou no stash veio junto."})
 		}
+	} else if r.Merged {
+		beats = append(beats, beat{pic: w, who: o, text: "nenhum buraco. eu nunca vi o histórico assim."})
 	} else {
 		beats = append(beats, beat{pic: w, who: o, text: "olha pra cima. nenhum buraco. eu nunca vi o histórico assim."})
+	}
+	if r.Conflicts > 0 {
+		beats = append(beats,
+			beat{pic: w, who: o, text: "mas um merge desse tamanho não passa limpo. tem lugar aí em cima que cada um de vocês lembra de um jeito."})
+		if r.Paradox == 0 && len(r.Stashed()) > 0 {
+			beats = append(beats, beat{pic: w, who: o, text: "quem você guardou viu os dois lados. chama eles."})
+		}
 	}
 	g.interlude("subida", append(beats, beat{pic: w, text: "aperte . pra subir."})...)
 }
@@ -402,6 +419,7 @@ func (g *Game) outroScene() *cutscene {
 			beat{pic: picPager, text: "você não lembra de nada da noite passada.", mute: true},
 		)
 	case r.Paradox > 0:
+		beats = append(beats, g.keptBeats()...)
 		beats = append(beats,
 			beat{pic: picFixed, who: o, text: fmt.Sprintf("você voltou e fechou %s. das outras vezes você nem olhou pra trás.", plural(r.Closed, "buraco", "buracos"))},
 			beat{pic: picFixed, who: o, text: "a cicatriz fica. quem ler esse histórico vai ver onde você mexeu. mas não tem mais nada pra desfazer."},
@@ -412,6 +430,7 @@ func (g *Game) outroScene() *cutscene {
 			beat{pic: picPager, text: "você lembra de tudo, e não dorme.", calm: true, mute: true},
 		)
 	default:
+		beats = append(beats, g.keptBeats()...)
 		beats = append(beats,
 			beat{pic: picFixed, who: o, text: "nenhum buraco. você não apagou ninguém. nem ele. nem eu."},
 			beat{pic: picBye, who: o, text: fmt.Sprintf("%d noites te levando lá pra baixo. essa foi a única que você me trouxe de volta.", g.calls())},
@@ -428,6 +447,94 @@ func (g *Game) outroScene() *cutscene {
 		}
 		g.outroDone, g.overFrames, g.scene = true, 0, scenePlay
 	}}
+}
+
+const youName = "você"
+
+// uma lembrança em duas versões; a última é a que mais dói, então é a que nunca falta
+type memory struct {
+	scene        string
+	ours, theirs string
+	orig         [3]string // o que o ORIG fala se você fica com a sua, com a dele, com as duas
+}
+
+var memories = []memory{
+	{
+		scene:  "o conflito se abre. dentro tem a mesma noite, escrita duas vezes.",
+		ours:   "o alerta tocou de madrugada e eu fui direto resolver.",
+		theirs: "o alerta tocou às onze. eu silenciei e voltei a dormir.",
+		orig: [3]string{
+			"é a versão que cabe no relatório.",
+			"você tava há três noites sem dormir. isso não aparece no log.",
+			"você silenciou e depois foi. as duas coisas são você.",
+		},
+	},
+	{
+		scene:  "outro pedaço da noite. o terminal aberto, o cursor piscando depois do --force.",
+		ours:   "não tinha como saber que ia quebrar.",
+		theirs: "o ORIG avisou. eu li o aviso inteiro e apertei enter.",
+		orig: [3]string{
+			"...eu avisei baixinho. pode ser que não tenha dado pra ouvir.",
+			"eu avisei. aí você pediu desculpa pra mim. ninguém pede desculpa pra um ref.",
+			"dava pra saber, e você tava com medo. foi isso que eu vi.",
+		},
+	},
+	{
+		scene:  "essa é pequena. quase passa batida.",
+		ours:   "o ORIG_HEAD é só uma coisa que o git cria.",
+		theirs: "na décima noite eu trouxe café pra ele. ele não bebe. ficou segurando a caneca até esfriar.",
+		orig: [3]string{
+			"é. é o que eu sou.",
+			"...você lembra disso.",
+			"as duas são verdade. mas eu gostei da caneca.",
+		},
+	},
+}
+
+// memoryScene abre depois de cada conflito vencido; n é qual deles, contando de 1. Devolve se abriu
+func (g *Game) memoryScene(n int) bool {
+	i := len(memories) - g.run.Conflicts + n - 1
+	id := fmt.Sprint("memória", i)
+	if i < 0 || i >= len(memories) || g.storySeen[id] {
+		return false
+	}
+	m, w := memories[i], picWorld
+	answer := func(label, kept string, k int) reply {
+		return reply{label: label, seen: id + kept, then: []beat{
+			{pic: w, who: origName, text: m.orig[k], wait: 30, mute: true},
+		}}
+	}
+	g.interlude(id,
+		beat{pic: w, text: m.scene, mute: true},
+		beat{pic: w, who: youName, text: "<<<<<<<  " + m.ours, mute: true},
+		beat{pic: w, who: run.BossName, text: ">>>>>>>  " + m.theirs, wait: 25, mute: true},
+		beat{pic: w, text: "o que fica no histórico?", mute: true, replies: []reply{
+			answer("a minha versão", ":sua", 0),
+			answer("a dele", ":dele", 1),
+			answer("as duas", ":duas", 2),
+		}},
+	)
+	return true
+}
+
+// keptBeats lembra, no fim, do que o jogador deixou no histórico
+func (g *Game) keptBeats() []beat {
+	if g.run.Resolved == 0 {
+		return nil
+	}
+	mine := 0
+	for i := range memories {
+		if g.storySeen[fmt.Sprint("memória", i, ":sua")] {
+			mine++
+		}
+	}
+	switch {
+	case mine == 0:
+		return []beat{{pic: picFixed, text: "no histórico ficou tudo, até o que dói. dessa vez ninguém resolveu escondido."}}
+	case mine == g.run.Resolved:
+		return []beat{{pic: picFixed, text: "no histórico ficou a sua versão. a parte de você que lembra do resto não reclama."}}
+	}
+	return []beat{{pic: picFixed, text: "no histórico ficou um pouco de cada um. dá pra viver com isso."}}
 }
 
 // boss é o reflexo, se ele tá vivo no mapa atual

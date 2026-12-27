@@ -125,8 +125,12 @@ Andando a vida volta sozinha só até a metade.
 
 Achar a origem não é o fim: o HEAD ainda tá solto, e você sobe de volta com `.`, era por era. Cada bug que você
 apagou do passado deixou um **buraco** uma era acima, e a era só libera a subida com o buraco fechado. Quem poupou
-todo mundo sobe direto. Os bugs guardados vêm junto: na subida o `git stash` vira `stash pop`, que solta um deles
+todo mundo não abre nenhum. Os bugs guardados vêm junto: na subida o `git stash` vira `stash pop`, que solta um deles
 pra lutar do seu lado. Se você cair, o ORIG te puxa pro começo da era em vez de perder a partida.
+
+O merge também cobra: em até 3 eras as duas histórias não batem e aparece um **conflito**. Ele alterna de lado: no
+seu, a luta é normal; no dele, o golpe comum pega só a metade e a pancada vem forte, então é hora de `git revert` ou
+`stash pop`. Cada conflito resolvido abre uma lembrança em duas versões, e você escolhe qual fica no histórico.
 
 ## Controles
 

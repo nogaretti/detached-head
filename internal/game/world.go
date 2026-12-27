@@ -317,6 +317,8 @@ func (g *Game) drawNight(dst *ebiten.Image, ox, oy float64, x0, y0, x1, y1 int) 
 func (g *Game) monsterSprite(mo *run.Monster) *ebiten.Image {
 	mv := g.moverOf(mo)
 	switch {
+	case mo.Conflict:
+		return g.art.Block
 	case mo.Glitch:
 		return g.art.Glitch
 	case mo.Warning:

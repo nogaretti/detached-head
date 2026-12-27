@@ -105,7 +105,7 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 	x += g.adv(hp) + gap
 
 	if g.tut == nil {
-		x += g.iconBig(dst, g.art.Mug(), x, y) + g.ui*2
+		x += g.icon(dst, g.art.Coffee, x, y) + g.ui*2
 		cups, c := fmt.Sprint(r.Coffee), colHUDAccent
 		if r.Coffee == 0 {
 			c = colMonster

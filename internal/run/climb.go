@@ -33,6 +33,9 @@ func (r *Run) startClimb() {
 	for _, s := range r.scars {
 		r.openHole(s)
 	}
+	if r.Merged {
+		r.placeConflicts()
+	}
 	r.say("a origem te curou. agora é subir: aperte . pra avançar no tempo.")
 }
 
@@ -102,7 +105,11 @@ func (r *Run) climb(dir int) bool {
 		r.say("você já tá no HEAD. volte pro lugar de onde saiu.")
 		return false
 	case r.Holes() > 0:
-		r.say("essa era ainda tem buraco aberto. feche antes de subir.")
+		if r.ConflictHere() {
+			r.say("essa era tem conflito. resolva antes de subir.")
+		} else {
+			r.say("essa era ainda tem buraco aberto. feche antes de subir.")
+		}
 		return false
 	}
 	from := r.World.Player
@@ -129,6 +136,11 @@ func (r *Run) climb(dir int) bool {
 
 // closeHole roda quando um buraco é vencido
 func (r *Run) closeHole(m *Monster) {
+	if m.Conflict {
+		r.Resolved++
+		r.say("conflito resolvido. a subida tá livre.")
+		return
+	}
 	r.Closed++
 	if r.Holes() > 0 {
 		r.say("o %s fechou. ainda tem mais nessa era.", m.Name)
@@ -163,7 +175,7 @@ func (r *Run) pullBack(m *Monster) {
 	r.landSafely()
 	b.Done, b.Lost = true, true
 	b.Result = "git reset --hard ORIG_HEAD: o ORIG te puxou de volta."
-	r.say("o ORIG te puxou pro começo da era. o buraco continua lá.")
+	r.say("o ORIG te puxou pro começo da era. o %s continua lá.", m.Name)
 }
 
 // LastErased é o último bug do passado que o jogador apagou.
@@ -191,7 +203,7 @@ func (r *Run) climbObjective() Objective {
 	head := len(r.Levels) - 1
 	switch {
 	case r.Holes() > 0 && r.inside != nil:
-		return Objective{Goal: "a subida", Short: "saia do arquivo", Steps: []string{"tem buraco aberto lá fora"},
+		return Objective{Goal: "a subida", Short: "saia do arquivo", Steps: []string{"o que segura a era tá lá fora"},
 			Target: r.inside.level.Stairs, HasTarget: true, Symbol: '<'}
 	case r.Holes() > 0:
 		p := r.World.Player
@@ -201,6 +213,10 @@ func (r *Run) climbObjective() Objective {
 			if d := max(abs(m.Pos.X-p.X), abs(m.Pos.Y-p.Y)); near == nil || d < best {
 				near, best = m, d
 			}
+		}
+		if near.Conflict {
+			return Objective{Goal: "a subida", Short: "resolva o conflito", Steps: []string{"as duas histórias não batem nessa era", "no lado DELE o golpe comum pega metade: revert ou stash pop"},
+				Target: near.Pos, HasTarget: true, Symbol: 'X'}
 		}
 		return Objective{Goal: "a subida", Short: "feche o " + near.Name, Steps: []string{"o bug que você apagou deixou um buraco aqui", "a era só libera a subida depois de fechada"},
 			Target: near.Pos, HasTarget: true, Symbol: 'Ж'}

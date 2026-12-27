@@ -424,6 +424,8 @@ func (g *Game) speakerColor(who string) color.RGBA {
 		return hex(0xc58fdb)
 	case run.BossName, "???":
 		return colMonster
+	case youName:
+		return colPlayer
 	}
 	return hex(0x8a90a8)
 }
@@ -446,6 +448,8 @@ func (g *Game) drawSubtitle(dst *ebiten.Image, b beat, sw, sh, barH float64) {
 	switch b.who {
 	case origName:
 		face = g.art.Orig[(g.tick/20)%2]
+	case youName:
+		face = g.art.Hero()
 	case "???":
 		face = g.art.Mirror[art.ViewUp][art.FrameIdle]
 	case run.BossName:

@@ -31,7 +31,7 @@ type Set struct {
 	Warning, Glitch, Hash, Hotfix, Origin                 *ebiten.Image
 	StairsDown, StairsUp                                  *ebiten.Image
 	Portal                                                [2]*ebiten.Image
-	Heart, Foco, FocoEmpty                                *ebiten.Image
+	Heart, Coffee, Foco, FocoEmpty                        *ebiten.Image
 	Sword, Heavy, Heal, CorruptIcon, Mimic                *ebiten.Image
 	Corrupt                                               *ebiten.Image
 	VaultDoor, Block, BlockDone, Mark, TestFail, TestPass *ebiten.Image
@@ -92,6 +92,7 @@ func Load() *Set {
 		StairsUp:    sprite(stairsUp, nil),
 		Portal:      [2]*ebiten.Image{sprite(portalA, nil), sprite(portalB, nil)},
 		Heart:       sprite(iconHeart, nil),
+		Coffee:      sprite(iconCoffee, nil),
 		Foco:        sprite(iconFoco, nil),
 		FocoEmpty:   sprite(iconFocoEmpty, nil),
 		Sword:       sprite(iconSword, nil),

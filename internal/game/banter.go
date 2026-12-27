@@ -278,6 +278,14 @@ func (g *Game) climbTalk() {
 		return // na origem e na chegada quem fala é a cena
 	}
 	id := fmt.Sprint("subida", r.Era)
+	if r.ConflictHere() {
+		g.chat(id, pick(id, [][]string{
+			{"tá vendo os marcadores? é aqui que vocês dois não concordam."},
+			{"conflito. não apaga nenhum dos lados, tá? só escuta."},
+			{"quando ele puxar pro lado dele, não força. dá revert e espera."},
+		})...)
+		return
+	}
 	if r.Holes() > 0 {
 		g.chat(id, pick(id, [][]string{
 			{"tá vendo aquele rasgo? foi você que abriu, lá embaixo."},

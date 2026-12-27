@@ -131,6 +131,8 @@ func (g *Game) bar(dst *ebiten.Image, x, y, w float64, cur, total int, c color.R
 
 func enemyTitle(r *run.Run, m *run.Monster) string {
 	switch {
+	case m.Conflict:
+		return "CONFLITO · você e HEAD@{1}"
 	case m.Hole:
 		return "GLITCH · " + m.Name
 	case m.Stray:
@@ -151,7 +153,7 @@ func enemyTitle(r *run.Run, m *run.Monster) string {
 
 func intentColor(k run.IntentKind) color.Color {
 	switch k {
-	case run.IntentHeavy:
+	case run.IntentHeavy, run.IntentTheirs:
 		return colMonster
 	case run.IntentReplicate:
 		return colHP
@@ -165,7 +167,7 @@ func intentColor(k run.IntentKind) color.Color {
 
 func (g *Game) intentIcon(k run.IntentKind) *ebiten.Image {
 	switch k {
-	case run.IntentHeavy:
+	case run.IntentHeavy, run.IntentTheirs:
 		return g.art.Heavy
 	case run.IntentReplicate:
 		return g.art.Heal

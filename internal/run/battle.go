@@ -43,6 +43,7 @@ const (
 	IntentReplicate
 	IntentCorrupt
 	IntentMimic
+	IntentTheirs // o conflito puxando pro outro lado
 )
 
 type Intent struct {
@@ -90,6 +91,8 @@ func (r *Run) startBattle(m *Monster) {
 	switch {
 	case m.ID == mirrorID:
 		r.battle.say("HEAD@{1}, você de ontem à noite, bloqueia a origem.")
+	case m.Conflict:
+		r.battle.say("<<<<<<< o que você lembra não bate com o que ele lembra >>>>>>>")
 	case m.Hole:
 		r.battle.say("o %s ainda tá aberto.", m.Name)
 	case m.Stray:
@@ -175,6 +178,9 @@ func (r *Run) chooseIntent(m *Monster) Intent {
 		}
 		return Intent{IntentMimic, "vai IMITAR o que você fizer"}
 	}
+	if m.Conflict {
+		return r.conflictIntent()
+	}
 	roll := r.rng.IntN(100)
 	switch {
 	case m.Glitch:
@@ -226,12 +232,17 @@ func (r *Run) Act(a Action) {
 			dmg *= 2
 			b.blamed = false
 		}
+		if b.blocked() {
+			dmg = (dmg + 1) / 2
+		}
 		m.HP -= dmg
 		b.lastDealt = dmg
 		// uma mensagem só: a tela mostra duas linhas, e o crítico não pode ficar de fora
 		switch {
 		case m.HP <= 0 && !wasWeak && m.sparable():
 			b.say("%s tá por um fio (-%d). apagar ou guardar?", m.Name, dmg)
+		case b.blocked():
+			b.say("isso ele lembra diferente: só metade pegou (-%d)", dmg)
 		case crit:
 			b.say("CRÍTICO! o blame mostrou onde dói: %s levou %d", m.Name, dmg)
 		default:
@@ -299,6 +310,8 @@ func (r *Run) Act(a Action) {
 
 func blameLine(m *Monster) string {
 	switch {
+	case m.Conflict:
+		return "os dois lados são de vocês"
 	case m.Stray:
 		return "esse veio atrás do seu ronco"
 	case m.Glitch:
@@ -337,6 +350,8 @@ func (r *Run) enemyAct(m *Monster) {
 		} else {
 			hit(r.roll(m.Atk) * heavyMult)
 		}
+	case IntentTheirs:
+		hit(r.roll(m.Atk) * conflictHeavy)
 	case IntentReplicate:
 		heal := max(2, m.MaxHP/replicateFrac)
 		m.HP = min(m.MaxHP, m.HP+heal)
@@ -386,6 +401,8 @@ func (r *Run) win(m *Monster) {
 	r.gainXP(xp)
 	b.Done = true
 	switch {
+	case m.Conflict:
+		b.Result = "git add: conflito resolvido."
 	case m.Hole:
 		b.Result = fmt.Sprintf("git commit: o %s fechou.", m.Name)
 	case m.ID == mirrorID:

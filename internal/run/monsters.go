@@ -20,19 +20,20 @@ const (
 
 // Monster é o bug que mora num arquivo. Glitch são os que nascem dos paradoxos, Warning são os fracos.
 type Monster struct {
-	ID      string // caminho do arquivo, "paradoxo#N" ou "warn:arquivo#seção"
-	Name    string
-	Glyph   rune
-	HP      int
-	MaxHP   int
-	Atk     int
-	Pos     world.Pos
-	Glitch  bool
-	Warning bool
-	Stray   bool   // glitch que um cochilo atraiu
-	Hole    bool   // buraco de um paradoxo, segura a era na subida
-	Where   string // função/seção onde ele mora
-	Snippet string // uma linha de código dessa função
+	ID       string // caminho do arquivo, "paradoxo#N" ou "warn:arquivo#seção"
+	Name     string
+	Glyph    rune
+	HP       int
+	MaxHP    int
+	Atk      int
+	Pos      world.Pos
+	Glitch   bool
+	Warning  bool
+	Stray    bool   // glitch que um cochilo atraiu
+	Conflict bool   // as duas histórias que não batem, na subida de quem fez merge
+	Hole     bool   // buraco de um paradoxo, segura a era na subida
+	Where    string // função/seção onde ele mora
+	Snippet  string // uma linha de código dessa função
 }
 
 func hashOf(s string) uint64 {
