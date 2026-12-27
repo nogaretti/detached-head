@@ -83,7 +83,9 @@ type Game struct {
 
 	face         *text.GoXFace
 	ui           float64 // escala inteira da fonte pixelada
-	scale        float64
+	scaleW       float64
+	scaleH       float64
+	lastW, lastH float64
 	cellW, cellH float64
 	pixel        *ebiten.Image
 }
@@ -106,22 +108,24 @@ func New(levels []dungeon.Level, files run.Source, repoName string) (*Game, erro
 		sfx:       newSounds(),
 		art:       art.Load(),
 	}
-	g.setScale(1)
+	g.setScale(1280, 720)
 	return g, nil
 }
 
-// recria a fonte quando a escala do monitor muda, senão o texto fica borrado
-func (g *Game) setScale(s float64) {
-	if s == g.scale {
+// a escala da fonte e do zoom sai do tamanho da janela em pixels de verdade, pra caber
+// mais ou menos o mesmo tanto de coisa em qualquer tela (notebook, monitor 4k, navegador pequeno)
+func (g *Game) setScale(w, h float64) {
+	if w == g.scaleW && h == g.scaleH && g.face != nil {
 		return
 	}
-	g.scale = s
+	g.scaleW, g.scaleH = w, h
+	k := min(w/640, h/400)
 	// fonte pixelada só fica nítida em escala inteira
-	g.ui = max(1, math.Round(s*1.6))
+	g.ui = max(1, math.Round(k*0.9))
 	g.face = text.NewGoXFace(bitmapfont.Face)
 	g.cellW = 6 * g.ui
 	g.cellH = 16 * g.ui
-	g.zoom = max(1, math.Round(s*2)+g.zoomBias)
+	g.zoom = max(1, math.Round(k*1.1)+g.zoomBias)
 }
 
 func (g *Game) newRun() {
@@ -222,8 +226,8 @@ func (g *Game) updatePlay() {
 		} else {
 			g.zoomBias = max(g.zoomBias-1, -1)
 		}
-		g.scale = 0 // força recalcular
-		g.setScale(ebiten.Monitor().DeviceScaleFactor())
+		g.scaleW = 0 // força recalcular
+		g.setScale(g.lastW, g.lastH)
 	}
 	if g.tut != nil {
 		g.updateTutorial()
@@ -360,6 +364,8 @@ func (g *Game) Layout(w, h int) (int, int) {
 // desenha em pixels reais do monitor (HiDPI)
 func (g *Game) LayoutF(w, h float64) (float64, float64) {
 	s := ebiten.Monitor().DeviceScaleFactor()
-	g.setScale(s)
-	return math.Ceil(w * s), math.Ceil(h * s)
+	pw, ph := math.Ceil(w*s), math.Ceil(h*s)
+	g.lastW, g.lastH = pw, ph
+	g.setScale(pw, ph)
+	return pw, ph
 }
