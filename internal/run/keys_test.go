@@ -26,7 +26,7 @@ func keyEras() []dungeon.Level {
 }
 
 func TestArquivosModificados(t *testing.T) {
-	ch := changedFiles(keyEras())
+	ch := suspectsOf(keyEras())
 	if got := ch[1]; len(got) != 2 || got[0] != "b.go" || got[1] != "c.go" {
 		t.Errorf("era 1 mudou b.go e c.go, veio %v", got)
 	}
@@ -42,7 +42,7 @@ func TestNoMaximoCincoSuspeitos(t *testing.T) {
 		after = append(after, history.File{Path: fmt.Sprintf("f%02d.go", i), Lines: 10 + i, Hash: "b"})
 	}
 	ls := dungeon.Build([]history.Era{{Hash: "x", Files: before}, {Hash: "y", Files: after}})
-	got := changedFiles(ls)[1]
+	got := suspectsOf(ls)[1]
 	if len(got) != maxSuspects {
 		t.Fatalf("esperava %d suspeitos, veio %d", maxSuspects, len(got))
 	}
@@ -61,7 +61,7 @@ func TestSuspeitosPreferemCodigo(t *testing.T) {
 			{Path: "c.py", Lines: 3, Hash: "e"}, {Path: "d.js", Lines: 3, Hash: "f"}, {Path: "e.sh", Lines: 3, Hash: "g"},
 		}},
 	})
-	for _, f := range changedFiles(ls)[1] {
+	for _, f := range suspectsOf(ls)[1] {
 		if f == "pt.json" {
 			t.Error("com 5 arquivos de código mudados, o json não devia ser suspeito")
 		}

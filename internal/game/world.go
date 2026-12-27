@@ -275,6 +275,9 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 		g.drawMonster(dst, mo, px, py)
 	}
 
+	if g.run.Trait() == run.TraitNight && !g.run.InReflog() && g.run.Vault() == nil && g.scene != sceneCut {
+		g.drawNight(dst, ox, oy, x0, y0, x1, y1)
+	}
 	g.drawGhost(dst, ox, oy)
 	px, py := at(&g.pl)
 	if g.run.Won {
@@ -288,6 +291,27 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 	}
 	g.drawCompanion(dst, ox, oy)
 	g.drawParticles(dst, ox, oy)
+}
+
+const (
+	nightClear = 3.5 // até onde dá pra ver bem, em tiles
+	nightEdge  = 7.0 // daqui pra frente é só breu
+)
+
+// de madrugada só o que tá perto de você aparece, com a luz tremendo um pouco
+func (g *Game) drawNight(dst *ebiten.Image, ox, oy float64, x0, y0, x1, y1 int) {
+	t := g.tile()
+	fx, fy := g.pl.pos()
+	edge := nightEdge + 0.15*math.Sin(float64(g.tick)/13)
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			k := (math.Hypot(float64(x)-fx, float64(y)-fy) - nightClear) / (edge - nightClear)
+			if k <= 0 {
+				continue
+			}
+			g.box(dst, ox+float64(x)*t, oy+float64(y)*t, t, t, hex(0x030308), float32(min(0.93, k)))
+		}
+	}
 }
 
 func (g *Game) monsterSprite(mo *run.Monster) *ebiten.Image {
@@ -336,7 +360,11 @@ func (g *Game) drawPlates(dst *ebiten.Image, ox, oy, sw, sh float64) {
 			continue
 		}
 		maxW := float64(n) * t
-		name := fit(g, roomName(r), maxW-g.cellW)
+		label := roomName(r)
+		if side := g.run.SideOf(r.Path); side != "" && !r.Dir {
+			label = side + ": " + label
+		}
+		name := fit(g, label, maxW-g.cellW)
 		w := g.adv(name) + g.cellW
 		x := ox + float64(start)*t
 		y := py + (t-g.cellH)/2

@@ -6,6 +6,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"github.com/nogaretti/detached-head/internal/run"
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
@@ -178,9 +179,17 @@ func (g *Game) drawPauseInfo(dst *ebiten.Image, y float64) {
 	if era := r.Levels[r.Era].Era; !r.InReflog() && len(era.Hash) >= 7 {
 		where = g.eraTag() + " " + era.Hash[:7] + " · " + where
 	}
+	if r.Trait() != run.TraitNone {
+		y -= g.cellH
+	}
 	g.centered(dst, y, fit(g, goal, maxW), colOrigin)
 	g.centered(dst, y+g.cellH, fit(g, where, maxW), colHUDAccent)
-	g.centered(dst, y+g.cellH*2, fit(g, g.stats(), maxW), colHUD)
+	y += g.cellH * 2
+	if t := r.Trait(); t != run.TraitNone {
+		g.centered(dst, y, fit(g, t.Name()+": "+t.Rule(), maxW), colPortal)
+		y += g.cellH
+	}
+	g.centered(dst, y, fit(g, g.stats(), maxW), colHUD)
 }
 
 func plural(n int, one, many string) string {

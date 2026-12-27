@@ -174,6 +174,14 @@ func snippet(lines []string, sec dungeon.Room, seed uint64) string {
 	return fmt.Sprintf("linha %d: %s", c.n, c.text)
 }
 
+// o arquivo que guarda o hash sempre tem bug, menos no caminho do cofre de um merge
+func (r *Run) bugIn(era int, file dungeon.Room) bool {
+	if r.traits[era] == TraitMerge && r.keyFile[era] == file.Path {
+		return false
+	}
+	return hasBug(file) || r.holdsKey(era, file.Path)
+}
+
 func (r *Run) populate(it *interior, lines []string) {
 	home := biggest(it.level)
 	age := len(r.Levels) - 1 - it.era
@@ -189,21 +197,34 @@ func (r *Run) populate(it *interior, lines []string) {
 	if it.era == 0 && it.file == r.OriginFile {
 		r.Origin = spot
 		it.monsters = append(it.monsters, mirror(spot))
-	} else if file, ok := r.fileIn(it.era, it.file); ok && (hasBug(file) || r.keyFile[it.era] == it.file) {
-		// o arquivo que guarda o hash sempre tem bug, a não ser que um paradoxo tenha apagado ele
+	} else if file, ok := r.fileIn(it.era, it.file); ok && r.bugIn(it.era, file) {
+		// um paradoxo pode ter apagado ele
 		if at, dead := r.killedAt[it.file]; !dead || at > it.era {
 			bug := newBug(file, age)
 			bug.Pos = spot
 			bug.Where = home.Label
 			bug.Snippet = snippet(lines, home, hashOf("snip:"+it.file))
+			switch t := r.traits[it.era]; {
+			case t == TraitFix:
+				bug.HP = max(8, bug.HP*2/3)
+			case t == TraitNew:
+				bug.HP = max(8, bug.HP*2/3)
+				bug.Atk += 2
+			case t == TraitSmall || t == TraitMerge && r.holdsKey(it.era, it.file):
+				bug.HP += guardHP
+			}
+			bug.MaxHP = bug.HP
 			it.monsters = append(it.monsters, bug)
+			if r.traits[it.era] == TraitFix {
+				r.addRegression(it, home, bug)
+			}
 		}
 	}
 
 	r.placeKey(it, home)
 
 	// às vezes tem um hotfix numa câmara do meio
-	if len(it.level.Rooms) > 1 && int(hashOf("hotfix:"+it.file)%100) < hotfixPct {
+	if len(it.level.Rooms) > 1 && (r.traits[it.era] == TraitGiant || int(hashOf("hotfix:"+it.file)%100) < hotfixPct) {
 		sec := it.level.Rooms[1+int(hashOf("hotfix-sala:"+it.file)%uint64(len(it.level.Rooms)-1))]
 		p := world.Pos{X: sec.Rect.X, Y: sec.Rect.Y}
 		if (it.key == nil || *it.key != p) && (it.vault == nil || it.vaultDoor != p) {
@@ -213,7 +234,7 @@ func (r *Run) populate(it *interior, lines []string) {
 
 	for _, sec := range it.level.Rooms {
 		entrance := sec.Rect.Contains(it.level.Start)
-		if r.Tutorial || entrance || sec.Label == home.Label || hashOf("warn:"+it.file+"#"+sec.Label)%3 != 0 {
+		if r.Tutorial || r.traits[it.era] == TraitDocs || entrance || sec.Label == home.Label || hashOf("warn:"+it.file+"#"+sec.Label)%3 != 0 {
 			continue
 		}
 		w := newWarning(it.file, sec, age)

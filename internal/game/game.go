@@ -72,6 +72,7 @@ type Game struct {
 
 	cardEra  int
 	cardLeft int
+	cardLen  int
 
 	cut       *cutscene
 	outroDone bool
@@ -169,7 +170,7 @@ func (g *Game) begin(r *run.Run) {
 	g.playFrames = 0
 	g.quiet = 0
 	g.hintsSeen = map[string]bool{}
-	g.cardEra, g.cardLeft = g.run.Era, cardFrames
+	g.cardEra, g.cardLeft, g.cardLen = g.run.Era, cardFrames, cardFrames
 	g.pl = mover{at: g.run.World.Player, m: g.run.World.Map}
 	g.parts = nil
 	// nada da partida anterior pode vazar pra essa

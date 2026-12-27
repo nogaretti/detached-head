@@ -62,6 +62,8 @@ type Run struct {
 
 	changed  map[int][]string        // era -> arquivos que mudaram desde a anterior
 	keyFile  map[int]string          // era -> arquivo onde tá o hash da era anterior
+	altKey   map[int]string          // o segundo caminho, nas eras de merge
+	traits   map[int]Trait           // a regra própria de cada era
 	unlocked map[int]bool            // eras do passado que já dá pra visitar
 	checked  map[int]map[string]bool // arquivos já vasculhados em cada era
 	chasing  map[int]string          // suspeito pra onde a bússola aponta em cada era

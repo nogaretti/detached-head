@@ -13,10 +13,17 @@ import (
 // no máximo esses suspeitos por era, senão em repo grande o hash fica perdido entre centenas de arquivos
 const maxSuspects = 5
 
-// changedFiles devolve, pra cada era k >= 1, os arquivos que mais mudaram desde a era k-1
-// (criados ou modificados, pela diferença de linhas).
-func changedFiles(levels []dungeon.Level) map[int][]string {
-	out := map[int][]string{}
+type change struct {
+	path  string
+	delta int
+	code  bool
+	fresh bool // não existia na era anterior
+}
+
+// allChanges devolve, pra cada era k >= 1, os arquivos que mudaram desde a era k-1 (criados ou
+// modificados), dos que mais mudaram pros que menos mudaram.
+func allChanges(levels []dungeon.Level) map[int][]change {
+	out := map[int][]change{}
 	for k := 1; k < len(levels); k++ {
 		type prevFile struct {
 			hash  string
@@ -27,18 +34,13 @@ func changedFiles(levels []dungeon.Level) map[int][]string {
 			prev[f.Path] = prevFile{f.Hash, f.Lines}
 		}
 
-		type change struct {
-			path  string
-			delta int
-			code  bool
-		}
 		var changes []change
 		for _, f := range levels[k].Era.Files {
 			p, existed := prev[f.Path]
 			if (existed && p.hash == f.Hash) || dungeon.Ignored(f.Path) {
 				continue
 			}
-			changes = append(changes, change{f.Path, abs(f.Lines - p.lines), dungeon.IsCode(f.Path)})
+			changes = append(changes, change{f.Path, abs(f.Lines - p.lines), dungeon.IsCode(f.Path), !existed})
 		}
 		// código primeiro: json e arquivo de tradução gigante mudam muito mas não são interessantes
 		sort.Slice(changes, func(i, j int) bool {
@@ -51,26 +53,31 @@ func changedFiles(levels []dungeon.Level) map[int][]string {
 			return changes[i].path < changes[j].path
 		})
 
-		for i := 0; i < len(changes) && i < maxSuspects; i++ {
-			out[k] = append(out[k], changes[i].path)
-		}
-		sort.Strings(out[k])
+		out[k] = changes
 	}
 	return out
 }
 
 func (r *Run) setupKeys() {
-	r.changed = changedFiles(r.Levels)
+	all := allChanges(r.Levels)
+	r.traits = pickTraits(r.Levels, all)
+	r.changed = map[int][]string{}
+	r.altKey = map[int]string{}
 	r.keyFile = map[int]string{}
 	r.unlocked = map[int]bool{}
 	r.checked = map[int]map[string]bool{}
 	for k := 1; k < len(r.Levels); k++ {
-		files := r.changed[k]
+		files := suspects(r.traits[k], all[k])
+		r.changed[k] = files
 		if len(files) == 0 {
 			r.unlocked[k-1] = true // nada mudou, passagem livre
 			continue
 		}
-		r.keyFile[k] = files[hashOf(r.Levels[k].Era.Hash)%uint64(len(files))]
+		i := int(hashOf(r.Levels[k].Era.Hash) % uint64(len(files)))
+		r.keyFile[k] = files[i]
+		if r.traits[k] == TraitMerge {
+			r.altKey[k] = files[(i+1)%len(files)]
+		}
 	}
 }
 
@@ -106,7 +113,7 @@ func (r *Run) markChecked(it *interior) {
 
 // põe o hash numa câmara do arquivo que não seja a entrada nem a do bug
 func (r *Run) placeKey(it *interior, home dungeon.Room) {
-	if r.keyFile[it.era] != it.file || r.unlocked[it.era-1] {
+	if !r.holdsKey(it.era, it.file) || r.unlocked[it.era-1] {
 		return
 	}
 	var options []dungeon.Room
@@ -123,7 +130,7 @@ func (r *Run) placeKey(it *interior, home dungeon.Room) {
 		first := it.level.Rooms[0].Rect
 		p = world.Pos{X: first.X + first.W - 1, Y: first.Y}
 	}
-	if r.wantsVault(it.era) {
+	if r.wantsVault(it.era, it.file) {
 		it.vault = r.newVault(it.era)
 		it.vaultDoor = p
 		it.vaultHash = true
@@ -152,8 +159,13 @@ func (r *Run) pickKey() {
 	if !ok || key != r.World.Player {
 		return
 	}
-	it.key = nil
-	it.vaultHash = false
+	// no merge tem dois: pegou um, o outro caminho perde a serventia
+	for _, other := range r.interiors {
+		if other.era == it.era {
+			other.key, other.vaultHash = nil, false
+		}
+	}
+	r.found[it.era] = ""
 	r.markChecked(it)
 	r.unlocked[it.era-1] = true
 	short := r.Levels[it.era-1].Era.Hash

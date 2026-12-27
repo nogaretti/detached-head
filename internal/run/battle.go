@@ -84,6 +84,9 @@ func (r *Run) CreatesParadox(m *Monster) bool {
 func (r *Run) startBattle(m *Monster) {
 	r.battle = &Battle{Enemy: m}
 	r.Foco = startFoco
+	if r.Trait() == TraitTests {
+		r.Foco = testsFoco // os testes avisaram antes
+	}
 	switch {
 	case m.ID == mirrorID:
 		r.battle.say("HEAD@{1}, você de ontem à noite, bloqueia a origem.")
@@ -370,6 +373,9 @@ func (r *Run) win(m *Monster) {
 	paradox := r.CreatesParadox(m)
 	r.kill(m)
 	xp := m.MaxHP * 2 / 3
+	if r.Trait() == TraitGiant {
+		xp = m.MaxHP
+	}
 	r.gainXP(xp)
 	b.Done = true
 	switch {

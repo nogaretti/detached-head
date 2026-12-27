@@ -58,6 +58,22 @@ Você chega na outra era **na mesma posição**. Se aquele lugar não existia na
 (o arquivo ainda não tinha sido criado, por exemplo), você cai no **reflog**: uma caverna
 entre os commits, cheia de ecos de arquivos apagados. Pra sair tem que achar o portal `Ω`.
 
+## Cada era tem uma regra
+
+As eras do meio não são iguais. O jogo olha o commit de verdade (a mensagem, a hora, os arquivos que ele mexeu
+e o tamanho da mudança) e tira dali uma regra, que aparece no letreiro da chegada e na pausa:
+
+| commit | o que muda |
+|---|---|
+| de correção | bugs mais fracos, mas cada um vem com uma regressão junto |
+| em duas frentes | o hash tá em dois arquivos: num tem cofre, no outro tem luta |
+| gigante | mais suspeitos, todos com hotfix, e bug que dá mais xp |
+| de documentação | só dois suspeitos, nenhum warning |
+| pequeno | um suspeito só, com um bug teimoso |
+| de madrugada | escuro: você enxerga pouco, e os bugs também |
+| de novidade | bugs recém-nascidos: pouca vida, mordida forte |
+| de teste | cofre de testes, e as lutas começam com 4 de foco |
+
 ## Cofres
 
 Em boa parte das eras o hash não fica largado no chão: fica trancado num cofre (a porta de metal com `#`)

@@ -4,7 +4,6 @@ import "github.com/nogaretti/detached-head/internal/world"
 
 const (
 	maxRest   = 600
-	dangerAt  = wakeRadius
 	hotfixHP  = 12
 	hotfixPct = 35 // chance de ter um hotfix dentro de um arquivo
 )
@@ -15,7 +14,7 @@ var dirs8 = []world.Pos{world.Up, world.Down, world.Left, world.Right, {X: 1, Y:
 func (r *Run) Danger() bool {
 	p := r.World.Player
 	for _, m := range r.Monsters() {
-		if max(abs(m.Pos.X-p.X), abs(m.Pos.Y-p.Y)) <= dangerAt {
+		if max(abs(m.Pos.X-p.X), abs(m.Pos.Y-p.Y)) <= r.wake() {
 			return true
 		}
 	}

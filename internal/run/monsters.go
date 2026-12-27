@@ -219,7 +219,7 @@ func (r *Run) enemyTurn() {
 		dx, dy := p.X-m.Pos.X, p.Y-m.Pos.Y
 		dist := max(abs(dx), abs(dy))
 		switch {
-		case dist > wakeRadius:
+		case dist > r.wake():
 			continue
 		case dist == 1:
 			r.startBattle(m)

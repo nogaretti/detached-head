@@ -10,7 +10,15 @@ import (
 // dentro do arquivo, e o cofre só abre resolvendo um puzzle.
 
 // o primeiro cofre (no HEAD) é garantido, pra todo mundo ver como funciona
-func (r *Run) wantsVault(era int) bool {
+func (r *Run) wantsVault(era int, file string) bool {
+	switch r.traits[era] {
+	case TraitMerge:
+		return file == r.keyFile[era]
+	case TraitSmall:
+		return false
+	case TraitTests:
+		return true
+	}
 	return era == len(r.Levels)-1 || hashOf("cofre?"+r.Levels[era].Era.Hash)%3 != 0
 }
 
@@ -19,6 +27,12 @@ func (r *Run) newVault(era int) *puzzle.Puzzle {
 	seed := hashOf("cofre:" + r.Levels[era].Era.Hash)
 	if r.Tutorial {
 		return puzzle.NewConflict(seed, -1)
+	}
+	switch r.traits[era] {
+	case TraitMerge:
+		return puzzle.NewConflict(seed, depth/2)
+	case TraitTests:
+		return puzzle.NewTests(seed, depth/2)
 	}
 	if depth%2 == 0 {
 		return puzzle.NewConflict(seed, depth/2)

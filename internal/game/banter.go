@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"hash/fnv"
 	"strings"
+
+	"github.com/nogaretti/detached-head/internal/run"
 )
 
 // O que o ORIG fala no caminho. Perto do HEAD ele é leve, comenta os commits e faz piada;
@@ -23,6 +25,18 @@ func (g *Game) mood() int {
 		return 1
 	}
 	return 2
+}
+
+// o que ele diz da regra da era, nas palavras dele
+var traitTalk = map[run.Trait][]string{
+	run.TraitFix:   {"commit de correção. sabe como é: arruma um, acorda outro.", "vai ter dois onde devia ter um."},
+	run.TraitMerge: {"esse aqui mexeu em duas frentes. o hash passou pelas duas.", "tem um cofre e tem uma luta. escolhe a sua."},
+	run.TraitGiant: {"olha o tamanho desse commit. ninguém revisou isso.", "mais lugar pra procurar. mas todo mundo largou alguma coisa pra trás."},
+	run.TraitDocs:  {"alguém escreveu o que fez! eu quase chorei.", "só dois lugares pra olhar."},
+	run.TraitSmall: {"mudou quase nada. é um arquivo só.", "esses pequenos é que escondem bug teimoso."},
+	run.TraitNight: {"commit de madrugada. nada escrito a essa hora presta.", "fica perto de mim. eles também não tão enxergando."},
+	run.TraitNew:   {"tudo novinho aqui. os bugs acabaram de nascer.", "cai rápido, mas morde. filhote é assim."},
+	run.TraitTests: {"alguém testou isso. dá pra sentir a diferença, né?", "aqui você já entra na luta sabendo onde dói."},
 }
 
 func pick(seed string, options [][]string) []string {
@@ -46,6 +60,9 @@ func (g *Game) commitTalk() []string {
 	q := quote(e.Message)
 	low := strings.ToLower(e.Message)
 	seed := e.Hash
+	if lines := traitTalk[r.Trait()]; lines != nil && g.mood() < 2 {
+		return append([]string{q + "."}, lines...)
+	}
 	switch g.mood() {
 	case 0:
 		switch {
