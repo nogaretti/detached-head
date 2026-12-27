@@ -28,7 +28,7 @@ func (r *Run) Objective() Objective {
 	case r.OriginVisible():
 		step := "pise no cristal da origem"
 		if r.mirrorAlive() {
-			step = "derrote o reflexo @ que guarda a origem"
+			step = "enfrente HEAD@{1}, que guarda a origem"
 		}
 		return Objective{
 			Goal:   "a origem do repositório",

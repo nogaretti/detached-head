@@ -25,7 +25,7 @@ func TestObjetivoMudaComOEstado(t *testing.T) {
 	r.World.Player = door
 	r.Interact()
 	o := r.Objective()
-	if !o.HasTarget || o.Target != r.Origin || o.Steps[0] != "derrote o reflexo @ que guarda a origem" {
+	if !o.HasTarget || o.Target != r.Origin || o.Steps[0] != "enfrente HEAD@{1}, que guarda a origem" {
 		t.Errorf("dentro do arquivo da origem: %+v", o)
 	}
 
