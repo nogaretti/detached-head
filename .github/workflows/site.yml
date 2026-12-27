@@ -29,7 +29,7 @@ jobs:
 
       # o pacote game precisa de X11 pra compilar no linux, então testa só a lógica
       - name: testes
-        run: go test ./internal/dungeon ./internal/history ./internal/pack ./internal/puzzle ./internal/run ./internal/tutorial ./internal/world
+        run: go test ./internal/dungeon ./internal/grid ./internal/history ./internal/pack ./internal/puzzle ./internal/run ./internal/tutorial ./internal/world
 
       - name: clona o rastro
         run: git clone https://github.com/nogaretti/rastro ../rastro
