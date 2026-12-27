@@ -17,9 +17,16 @@ Ou joga no navegador: **https://nogaretti.github.io/detached-head/**
 03:12, o pager vibra. Produção fora do ar, o histórico do repositório corrompido, commits antigos
 vazando glitch. Você é o plantonista, ninguém mais atende, e você não lembra de nada da noite passada.
 
-Quem aparece pra ajudar é o **ORIG_HEAD**, um fantasminha que guarda onde o HEAD tava antes da última
-besteira. Ele te guia pelo histórico até o primeiro commit, onde a corrupção começou. O que tem lá embaixo
-(e quem fez a besteira) fica pra quem jogar. O final muda conforme quantos paradoxos você deixou no caminho.
+No reflog, as últimas entradas são de ontem de madrugada: um force push, um reset pro primeiro commit.
+O autor é você.
+
+Quem aparece pra ajudar é o **ORIG_HEAD**, um fantasminha que o git cria pra guardar onde o HEAD tava
+antes de uma operação perigosa, e que pelo jeito existe faz tempo demais. Ele te guia pelo histórico até
+o primeiro commit, e a história vai sendo contada em cutscenes no caminho (com faixa de cinema, legenda e
+cartão de capítulo), algumas delas acontecendo no próprio mapa.
+
+No fim tem um boss, com cena de entrada e fases. Quem ele é fica pra quem jogar, mas a luta termina numa
+escolha, e essa escolha mais os paradoxos que você deixou no caminho dão três finais diferentes.
 
 Na primeira partida dá pra fazer o **tutorial**: um repo de mentira com duas eras onde o ORIG ensina
 cada coisa na hora em que ela aparece.
@@ -57,7 +64,8 @@ dentro do arquivo, e o cofre só abre resolvendo um puzzle. São dois tipos, alt
 - **merge conflict**: empurrar os blocos de conflito (`<<<` `===` `>>>`) até os marcadores, estilo sokoban.
   São 7 desenhados à mão (e espelhados), e quanto mais fundo no passado, mais difíceis
 - **testes quebrados**: uma grade de testes vermelhos e verdes. Consertar um teste inverte os vizinhos
-  em cruz (teste frágil é assim), e o portão abre quando tudo fica verde
+  em cruz (teste frágil é assim), e o portão abre quando tudo fica verde. Pisando num teste, um contorno
+  mostra quem vai inverter, e se você se enrolar o ORIG marca um teste da solução
 
 `backspace` desfaz e `r` recomeça. Todo puzzle é testado por um resolvedor (BFS) que joga a solução
 pelos comandos de verdade, então não tem cofre impossível.
@@ -74,6 +82,7 @@ Esbarrar num bug abre a batalha por turnos. A intenção dele aparece antes da s
 | git revert | 2 | desfaz o último dano que você levou |
 | --force | 1 | dano enorme, mas te machuca |
 | git stash | 3 | guarda o bug e sai da luta sem matar |
+| git merge | - | só no boss, quando ele tá fraco |
 
 Cada bug mostra uma linha de código de verdade da função onde ele mora. Quanto mais antiga a era,
 mais teimoso o bug (bug legado é mais difícil de matar, todo mundo sabe).
