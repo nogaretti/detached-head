@@ -393,13 +393,6 @@ func (g *Game) drawPic(dst *ebiten.Image, b beat, sw, sh float64) {
 		g.drawReflog(dst, sw, area)
 	case picWorld:
 		g.drawWorld(dst, sw, sh)
-		if b.who == origName || b.focus == focusPlayer {
-			t := g.tile()
-			fx, fy := g.pl.pos()
-			px := math.Round(sw/2-g.camX-t/2) + fx*t
-			py := math.Round(sh/2-g.camY-t/2) + fy*t
-			g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], px+t*0.9, py-t*0.8+math.Sin(float64(g.tick)/14)*g.zoom, g.zoom, nil)
-		}
 	case picBattle:
 		if bt := g.run.Battle(); bt != nil {
 			g.drawBattle(dst, bt)
