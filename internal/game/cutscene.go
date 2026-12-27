@@ -30,6 +30,7 @@ const (
 	picBattle // a tela da batalha parada atrás da legenda
 	picMerge  // você e o reflexo virando um só
 	picBye    // o ORIG sumindo
+	picAlone  // você e a origem depois da luta
 	picBlack
 )
 
@@ -59,6 +60,7 @@ type cutscene struct {
 	chars  float64
 	frames int
 	at     int // frames desde que esse beat começou
+	picAt  int // frames desde que a imagem atual começou (não zera se a próxima fala usa a mesma)
 	fade   int
 	choice *menu
 	end    func(choice string)
@@ -75,6 +77,19 @@ func (c *cutscene) beat() beat { return c.beats[c.i] }
 func (c *cutscene) typed() bool { return int(c.chars) >= len([]rune(c.beat().text)) }
 
 func (c *cutscene) last() bool { return c.i == len(c.beats)-1 }
+
+// runProgress vai de 0 a 1 ao longo das falas seguidas que usam a imagem p,
+// pra uma animação atravessar vários diálogos sem recomeçar a cada um
+func (c *cutscene) runProgress(p pic) float64 {
+	first, n := c.i, 0
+	for first > 0 && c.beats[first-1].pic == p {
+		first--
+	}
+	for j := first; j < len(c.beats) && c.beats[j].pic == p; j++ {
+		n++
+	}
+	return (float64(c.i-first) + min(1, float64(c.at)/120)) / float64(n)
+}
 
 func (g *Game) play(c *cutscene) {
 	c.fade = fadeFrames
@@ -104,6 +119,7 @@ func (g *Game) next() {
 	b := c.beat()
 	if b.pic != prev.pic || b.focus != prev.focus {
 		c.fade = fadeFrames
+		c.picAt = 0
 	}
 	if b.boss {
 		g.sfx.play(sfxEncounter)
@@ -117,6 +133,7 @@ func (g *Game) updateCut() {
 	c := g.cut
 	c.frames++
 	c.at++
+	c.picAt++
 	if c.fade > 0 {
 		c.fade--
 	}
@@ -202,7 +219,6 @@ func (g *Game) drawCut(dst *ebiten.Image) {
 	}
 	if g.flash > 0 {
 		g.box(dst, 0, 0, sw, sh, hex(0xffffff), float32(g.flash)/10)
-		g.flash--
 	}
 
 	// faixas de cinema
@@ -393,7 +409,7 @@ func (g *Game) drawPic(dst *ebiten.Image, b beat, sw, sh float64) {
 	case picMerge:
 		// os dois andam um pro outro e viram um só num clarão
 		g.drawGraph(dst)
-		k := min(1, float64(g.cut.at)/90)
+		k := min(1, float64(g.cut.picAt)/90)
 		gap := (1 - k) * 18 * s
 		if k < 1 {
 			g.drawSprite(dst, g.art.Player[art.ViewSide][art.FrameStepA+(g.tick/10)%2], cx-8*s-gap, cy-8*s, s, nil)
@@ -401,14 +417,41 @@ func (g *Game) drawPic(dst *ebiten.Image, b beat, sw, sh float64) {
 		} else {
 			g.drawSprite(dst, g.art.Hero(), cx-8*s, cy-8*s, s, nil)
 		}
-		if a := float32(1 - math.Abs(float64(g.cut.at)-90)/20); a > 0 {
+		if a := float32(1 - math.Abs(float64(g.cut.picAt)-90)/20); a > 0 {
 			g.box(dst, 0, 0, sw, sh, hex(0xffffff), a)
 		}
 	case picBye:
 		g.drawGraph(dst)
 		g.drawSprite(dst, g.art.Hero(), cx-20*s, cy-8*s, s, nil)
-		a := float32(max(0, 1-float64(g.cut.at)/160))
-		g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], cx+4*s, cy-12*s-float64(g.cut.at)*0.15*g.ui, s, &[4]float32{a, a, a, a})
+		// o ORIG vai sumindo ao longo das falas dessa imagem e nunca volta
+		p := g.cut.runProgress(picBye)
+		a := float32(max(0, 1-p))
+		g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], cx+4*s, cy-12*s-p*8*s, s, &[4]float32{a, a, a, a})
+		if a > 0 {
+			rng := rand.New(rand.NewPCG(uint64(g.tick/3), 9))
+			for range int(p * 14) {
+				g.box(dst, cx+4*s+rng.Float64()*16*s, cy-14*s-p*8*s-rng.Float64()*10*s, s*0.5, s*0.5, hex(0xc58fdb), a*0.8)
+			}
+		}
+	case picAlone:
+		// só você e a origem. se o reflexo foi apagado, ele se desfaz uma vez e pronto
+		g.drawSprite(dst, g.art.Player[art.ViewSide][art.FrameIdle], cx-22*s, cy-8*s, s, nil)
+		g.drawSprite(dst, g.art.Origin, cx-8*s*0.5, cy-14*s+g.bob(2)*s/g.zoom, s*0.5, nil)
+		if !g.run.Merged {
+			k := min(1, float64(g.cut.picAt)/150)
+			if k < 1 {
+				a := float32(1 - k)
+				g.drawSpriteFlip(dst, g.art.Mirror[art.ViewSide][art.FrameIdle], cx+6*s, cy-8*s+k*4*s, s, &[4]float32{a, a, a, a}, true)
+			}
+			rng := rand.New(rand.NewPCG(7, 7))
+			for range 40 {
+				x, y := cx+6*s+rng.Float64()*16*s, cy-8*s+rng.Float64()*16*s
+				fall := k * (area - y) * (0.3 + rng.Float64()*0.7)
+				if a := float32(1 - k*0.8); a > 0 {
+					g.box(dst, x, y+fall, s*0.5, s*0.5, colMonster, a)
+				}
+			}
+		}
 	}
 }
 
@@ -435,7 +478,7 @@ func (g *Game) drawReflog(dst *ebiten.Image, sw, area float64) {
 		{glitchText("0000000", g.tick+5) + " HEAD@{3}: commit: \"só mais um ajuste no passado\"", colMonster},
 		{glitchText("0000000", g.tick+7) + " HEAD@{4}: " + glitchText("commit: conserta tudo de uma vez", g.tick), colHUD},
 	}
-	shown := 2 + g.cut.at/14
+	shown := 2 + g.cut.picAt/14
 	for i, l := range lines {
 		if i > shown {
 			break
@@ -627,14 +670,14 @@ func (g *Game) bossScenes(b *run.Battle) {
 func (g *Game) outroScene() *cutscene {
 	o := origName
 	r := g.run
-	beats := []beat{{pic: picBlame, text: "a origem pulsa debaixo dos seus pés."}}
+	beats := []beat{{pic: picAlone, text: "a origem pulsa debaixo dos seus pés."}}
 	switch {
 	case !r.Merged:
 		beats = append(beats,
-			beat{pic: picBlame, text: "git blame: todas as linhas apontam pra você."},
-			beat{pic: picBlame, who: o, text: "...de novo."},
-			beat{pic: picBlame, who: o, text: "é sempre assim. você apaga quem você era, e esquece por quê."},
-			beat{pic: picBlame, who: o, text: "eu guardo onde você tava. você esquece. e a gente começa de novo."},
+			beat{pic: picAlone, text: "git blame: todas as linhas apontam pra você."},
+			beat{pic: picAlone, who: o, text: "...de novo."},
+			beat{pic: picAlone, who: o, text: "é sempre assim. você apaga quem você era, e esquece por quê."},
+			beat{pic: picAlone, who: o, text: "eu guardo onde você tava. você esquece. e a gente começa de novo."},
 			beat{pic: picPager, text: "03:12. o pager vibra em cima da mesa.", shake: true},
 			beat{pic: picPager, text: "você não lembra de nada da noite passada."},
 		)
