@@ -41,8 +41,16 @@ func pauseMenu() menu {
 		{"ajuda", "como jogar", ""},
 		{"recomecar", "recomeçar", "nova partida no mesmo repo"},
 		{"som", soundLabel(false), ""},
+		{"musica", musicLabel(false), ""},
 		{"titulo", "voltar ao título", ""},
 	})}
+}
+
+func musicLabel(off bool) string {
+	if off {
+		return "música: desligada"
+	}
+	return "música: ligada"
 }
 
 func soundLabel(muted bool) string {

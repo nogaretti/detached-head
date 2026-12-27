@@ -76,6 +76,7 @@ type Game struct {
 	outroDone bool
 	tut       *tutorial
 	storySeen map[string]bool
+	musicOff  bool
 
 	orig           companion
 	origSX, origSY float64 // onde o ORIG tá na tela
@@ -88,7 +89,9 @@ type Game struct {
 	cutBuf         *ebiten.Image
 	trained        bool // já fez o treino nessa sessão
 
-	sfx *sounds
+	sfx   *sounds
+	mus   *music
+	musCh chan *music
 
 	face         *text.GoXFace
 	ui           float64 // escala inteira da fonte pixelada
@@ -118,6 +121,9 @@ func New(levels []dungeon.Level, files run.Source, repoName string) (*Game, erro
 		art:       art.Load(),
 	}
 	g.setScale(1280, 720)
+	// a trilha demora um pouco pra gerar; o jogo começa sem ela e ela entra quando fica pronta
+	g.musCh = make(chan *music, 1)
+	go func() { g.musCh <- newMusic(g.sfx.ctx) }()
 	return g, nil
 }
 
@@ -162,6 +168,16 @@ func (g *Game) begin(r *run.Run) {
 
 func (g *Game) Update() error {
 	g.tick++
+	select {
+	case m := <-g.musCh:
+		m.muted = g.musicOff
+		g.mus = m
+	default:
+	}
+	if g.mus != nil {
+		g.mus.want = g.wantedTrack()
+		g.mus.update()
+	}
 	if g.flash > 0 {
 		g.flash--
 	}
@@ -211,6 +227,12 @@ func (g *Game) Update() error {
 		case "som":
 			g.sfx.muted = !g.sfx.muted
 			g.pauseMenu.item("som").label = soundLabel(g.sfx.muted)
+		case "musica":
+			g.musicOff = !g.musicOff
+			if g.mus != nil {
+				g.mus.muted = g.musicOff
+			}
+			g.pauseMenu.item("musica").label = musicLabel(g.musicOff)
 		case "titulo":
 			g.titleMenu.cur, g.scene = 0, sceneTitle
 		case "sair":
