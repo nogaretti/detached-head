@@ -36,13 +36,9 @@ func (g *Game) drawCard(dst *ebiten.Image) {
 	case 0:
 		title = "GÊNESE · o primeiro commit"
 	}
-	msg := era.Message
+	msg := []rune(era.Message)
 	if len(msg) > 60 {
-		msg = msg[:60] + "…"
-	}
-	short := era.Hash
-	if len(short) > 7 {
-		short = short[:7]
+		msg = append(msg[:60], '…')
 	}
 
 	// entra e sai com fade
@@ -53,18 +49,16 @@ func (g *Game) drawCard(dst *ebiten.Image) {
 		alpha = float32(g.cardLeft) / 40
 	}
 
-	sw, sh := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
-	y := sh * 0.28
+	// faixa no lugar da linha do objetivo: não cobre o jogador
+	sw := float64(dst.Bounds().Dx())
+	h := g.cellH*2 + g.ui*8
 	if alpha > 0.9 {
-		g.panel(dst, -g.ui, y-g.cellH*0.8, sw+2*g.ui, g.cellH*6.2, colOrigin)
+		g.panel(dst, -g.ui, -g.ui, sw+2*g.ui, h, colOrigin)
 	} else {
-		g.box(dst, 0, y-g.cellH*0.8, sw, g.cellH*6.2, colBackground, 0.95*alpha)
+		g.box(dst, 0, 0, sw, h, colBackground, 0.95*alpha)
 	}
 	fade := func(c ebitenColor) ebitenColor { return scaleAlpha(c, alpha) }
 
-	g.printScaled(dst, (sw-g.advScaled(title, 2))/2, y, title, fade(colOrigin), 2)
-
-	y += g.cellH * 2.4
-	g.centered(dst, y, fmt.Sprintf("%s · %s", short, era.When.Format("02/01/2006")), fade(colHUD))
-	g.centered(dst, y+g.cellH*1.2, fmt.Sprintf("%q", msg), fade(colHUDAccent))
+	g.centered(dst, g.ui*2, title+" · "+era.When.Format("02/01/2006"), fade(colOrigin))
+	g.centered(dst, g.ui*2+g.cellH, fmt.Sprintf("%q", string(msg)), fade(colHUDAccent))
 }

@@ -55,13 +55,15 @@ var tutorialSteps = []tutorialStep{
 // a lição da luta aparece na primeira batalha, aconteça ela quando acontecer
 var battleLesson = []string{
 	"escolha a ação com as setas e enter. o balão mostra o que o bug vai fazer.",
-	"as bolinhas são o foco: pagam os golpes fortes e voltam com o tempo.",
+	"as bolinhas são o foco, que paga os golpes fortes. o git blame dá mais 1.",
+	"pra poupar um bug: deixe ele com metade da vida e use o git stash.",
 }
 
 type tutorial struct {
 	step   int
 	wait   int // uns frames entre um passo e outro, pra não pular dois de uma vez
 	fought bool
+	acted  bool // já escolheu uma ação na luta: a lição sai da frente
 }
 
 func (g *Game) startTutorial() {
@@ -97,14 +99,18 @@ func (g *Game) updateTutorial() {
 	g.sfx.play(sfxSelect)
 }
 
-// o painel do treino fica embaixo no mapa e em cima na batalha
-func (g *Game) drawTutorial(dst *ebiten.Image, bottomRow int) {
+// o painel do treino fica embaixo no mapa e logo acima do menu na batalha
+func (g *Game) drawTutorial(dst *ebiten.Image) {
 	t := g.tut
 	if t == nil || g.run.Over() {
 		return
 	}
+	b := g.run.Battle()
+	if b != nil && (t.acted || b.Done) {
+		return
+	}
 	body := tutorialSteps[t.step].lines
-	if g.run.Battle() != nil {
+	if b != nil {
 		body = battleLesson
 	}
 	lines := append([]string{fmt.Sprintf("TREINO %d/%d", t.step+1, len(tutorialSteps))}, body...)
@@ -118,9 +124,9 @@ func (g *Game) drawTutorial(dst *ebiten.Image, bottomRow int) {
 	face := float64(int(max(h, g.cellH*2) / 16))
 	faceW := 16*face + pad
 	x := (sw-w-faceW)/2 + faceW
-	y := float64(bottomRow)*g.cellH - h - g.cellH*2.5
-	if g.run.Battle() != nil {
-		y = g.cellH * 0.6
+	y := g.speechBase(dst) - h - g.cellH*0.4
+	if b != nil {
+		y = g.battleMenuTop(float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())) - h - g.cellH
 	}
 	g.panel(dst, x-pad-faceW, y-g.cellH*0.3, w+pad*2+faceW, h+g.cellH*0.6, hex(0xc58fdb))
 	g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], x-faceW, y+(h-16*face)/2, face, nil)

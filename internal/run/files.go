@@ -87,7 +87,9 @@ func (r *Run) enterFile() bool {
 	r.door = r.World.Player
 	r.World.Map = it.level.Map
 	r.World.Player = it.level.Start
-	r.say("você entrou em %s (%d seções).", room.Path, len(it.level.Rooms))
+	r.landSafely() // o bug que te perseguiu até a escada pode estar bem ali
+	r.say("você entrou em %s.", room.Path)
+	r.arrive()
 	return true
 }
 
@@ -96,6 +98,7 @@ func (r *Run) leaveFile() {
 	r.inside = nil
 	r.World.Map = r.Levels[r.Era].Map
 	r.World.Player = r.door
+	r.landSafely()
 }
 
 func (r *Run) fileIn(era int, path string) (dungeon.Room, bool) {
@@ -266,8 +269,13 @@ func (r *Run) travelInFile(dir, target int) {
 	r.landSafely()
 
 	where := "na mesma função"
-	if !landed {
-		where = "na entrada (" + section + " ainda não existia)"
+	switch {
+	case landed:
+	case section == "":
+		where = "na entrada"
+	default:
+		where = "na entrada (" + section + " não existe nessa era)"
 	}
 	r.say("%s -> %s, dentro de %s %s.", direction(dir), short, file, where)
+	r.arrive()
 }

@@ -17,7 +17,8 @@ type textLine struct {
 
 func (g *Game) stats() string {
 	r := g.run
-	return fmt.Sprintf("%s · %d bugs eliminados · %d paradoxos · %d turnos", r.Rank(), r.Kills, r.Paradox, r.World.Turn)
+	return fmt.Sprintf("%s · %s · %d no stash · %s · %d turnos", r.Rank(), plural(r.Kills, "bug eliminado", "bugs eliminados"),
+		r.Stashes, plural(r.Paradox, "paradoxo", "paradoxos"), r.World.Turn)
 }
 
 func (g *Game) drawDeath(dst *ebiten.Image) {
@@ -52,8 +53,8 @@ func (g *Game) drawEnding(dst *ebiten.Image) {
 			{"HEAD REATADO", colPortal},
 			{"", nil},
 			origin,
-			{"você chegou na origem sem deixar rastro e fez as pazes com quem você era.", colHUDAccent},
-			{"sem paradoxo, sem corrupção. o loop quebrou.", colHUDAccent},
+			{"você foi até a origem e trouxe todo mundo de volta.", colHUDAccent},
+			{"o loop quebrou. ORIG_HEAD não tem mais o que guardar.", colHUDAccent},
 			{"", nil},
 			{g.stats(), colHUD},
 			{"r jogar de novo · esc menu", colHUD},
@@ -63,19 +64,19 @@ func (g *Game) drawEnding(dst *ebiten.Image) {
 			{"MERGE COM CONFLITOS", colOrigin},
 			{"", nil},
 			origin,
-			{fmt.Sprintf("você lembra de tudo. mas %d paradoxos ficaram no histórico.", r.Paradox), colHUDAccent},
-			{"quem poupa os bugs do passado (git stash) fecha sem cicatriz.", colHUD},
+			{"você lembra de tudo. mas o histórico ficou com " + plural(r.Paradox, "paradoxo", "paradoxos") + ".", colHUDAccent},
+			{plural(r.Closed, "buraco fechado", "buracos fechados") + " na subida. quem usa o git stash não abre nenhum.", colHUD},
 			{"", nil},
 			{g.stats(), colHUD},
 			{"r jogar de novo · esc menu", colHUD},
-		}, g.art.Orig[(g.tick/20)%2], colOrigin)
+		}, g.art.Hero(), colOrigin)
 	default:
 		g.drawScreen(dst, 0.9, 30, []textLine{
 			{"O LOOP CONTINUA", colGlitch},
 			{"", nil},
 			origin,
-			{fmt.Sprintf("%d paradoxos, contando HEAD@{1}. o pager vai tocar de novo às 03:12.", r.Paradox), colHUDAccent},
-			{"tinha outro jeito de terminar aquela luta.", colHUD},
+			{plural(r.Paradox, "paradoxo", "paradoxos") + ", contando HEAD@{1}. o pager vai tocar de novo às 03:12.", colHUDAccent},
+			{"ele pediu pra você não juntar os dois. pensa em por quê.", colHUD},
 			{"", nil},
 			{g.stats(), colHUD},
 			{"r jogar de novo · esc menu", colHUD},

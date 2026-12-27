@@ -32,8 +32,8 @@ func TestBossTemFasesEMerge(t *testing.T) {
 	}
 	for i := 0; i < 50 && b.Phase < 2; i++ {
 		r.Act(ActDebug)
-		if b.Phase == 1 && b.Enemy.HP*100/b.Enemy.MaxHP > 50 {
-			t.Error("fase 1 é da metade da vida pra baixo")
+		if b.Phase == 1 && b.Enemy.HP*100/b.Enemy.MaxHP > halfBelow {
+			t.Error("fase 1 começa cedo demais")
 		}
 	}
 	if b.Phase != 2 || !hasAction(r, ActMerge) || b.Done {
@@ -44,11 +44,8 @@ func TestBossTemFasesEMerge(t *testing.T) {
 		t.Errorf("merge: done=%v merged=%v paradoxos=%d", b.Done, r.Merged, r.Paradox)
 	}
 	r.EndBattle()
-	r.checkOrigin()
-	r.World.Player = r.Origin
-	r.checkOrigin()
-	if !r.Won {
-		t.Error("depois do merge a origem fica livre")
+	if !r.Returning || r.Won || r.World.Player != r.Origin {
+		t.Error("depois do merge você já tá na origem e a subida começa")
 	}
 }
 
@@ -59,6 +56,23 @@ func TestResetNoBossEParadoxo(t *testing.T) {
 	}
 	if r.Merged || r.Paradox != 1 {
 		t.Errorf("apagar o reflexo é um paradoxo: merged=%v paradoxos=%d", r.Merged, r.Paradox)
+	}
+	r.EndBattle()
+	if !r.Returning || r.World.Player != r.Origin {
+		t.Error("depois do reset você já tá na origem e a subida começa")
+	}
+}
+
+func TestBossEsperaParado(t *testing.T) {
+	r := New(threeEras(), nil)
+	enterOrigin(t, r)
+	boss := r.monsterAt(r.Origin)
+	r.inside.monsters = []*Monster{boss} // sem warning atrapalhando a espera
+	for range 30 {
+		r.enemyTurn()
+	}
+	if boss.Pos != r.Origin {
+		t.Errorf("ele saiu da origem: %v, devia estar em %v", boss.Pos, r.Origin)
 	}
 }
 

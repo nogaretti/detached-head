@@ -92,7 +92,12 @@ func (r *Run) Checked(path string) bool { return r.checked[r.Era][path] }
 // HasKey diz se já dá pra voltar uma era.
 func (r *Run) HasKey() bool { return r.Era == 0 || r.unlocked[r.Era-1] }
 
+// só conta como vasculhado se o hash não ficou pra trás; se ficou, a bússola volta pra ele
 func (r *Run) markChecked(it *interior) {
+	if it.key != nil || it.vaultHash {
+		r.found[it.era] = it.file
+		return
+	}
 	if r.checked[it.era] == nil {
 		r.checked[it.era] = map[string]bool{}
 	}
@@ -149,6 +154,7 @@ func (r *Run) pickKey() {
 	}
 	it.key = nil
 	it.vaultHash = false
+	r.markChecked(it)
 	r.unlocked[it.era-1] = true
 	short := r.Levels[it.era-1].Era.Hash
 	if len(short) > 7 {

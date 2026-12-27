@@ -11,40 +11,90 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"github.com/nogaretti/detached-head/internal/art"
+	"github.com/nogaretti/detached-head/internal/grid"
 	"github.com/nogaretti/detached-head/internal/run"
 )
 
 var numberKeys = []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4, ebiten.Key5, ebiten.Key6}
 
+// quantas colunas o menu de ações tem; o desenho e as setas usam a mesma conta
+func (g *Game) battleCols(sw float64) int {
+	if sw/g.cellW >= 90 {
+		return 3
+	}
+	return 2
+}
+
+func (g *Game) battleRows(sw float64) int {
+	cols := g.battleCols(sw)
+	return (len(g.run.Actions()) + cols - 1) / cols
+}
+
+// battleMenuTop é onde começa o painel de baixo da luta
+func (g *Game) battleMenuTop(sw, sh float64) float64 {
+	menuH := g.cellH*4.4 + float64(g.battleRows(sw))*(g.cellH+g.ui*6) + g.ui*10
+	return sh - menuH - g.cellW
+}
+
+// tempo de ver o boss sumir e ler o resultado
+const bossEndFrames = 130
+
 func (g *Game) updateBattle(b *run.Battle) {
-	if !b.Done {
-		g.overBattle = 0
-	} else {
-		g.overBattle++
+	if b != g.battleOf {
+		g.battleOf, g.battleCur, g.pops = b, 0, nil
 	}
 	if b.Done {
-		if confirmPressed() {
+		g.overBattle++
+		// a luta final emenda sozinha na cena da origem
+		if confirmPressed() || b.Enemy.Boss() && g.overBattle > bossEndFrames {
 			g.run.EndBattle()
-			g.battleCur = 0
 		}
 		return
 	}
+	g.overBattle = 0
 
 	actions := g.run.Actions()
-	switch {
-	case pressed(ebiten.KeyArrowUp) || pressed(ebiten.KeyK) || pressed(ebiten.KeyW):
-		g.battleCur = (g.battleCur + len(actions) - 1) % len(actions)
-	case pressed(ebiten.KeyArrowDown) || pressed(ebiten.KeyJ) || pressed(ebiten.KeyS):
-		g.battleCur = (g.battleCur + 1) % len(actions)
-	case inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter) ||
-		inpututil.IsKeyJustPressed(ebiten.KeySpace):
+	dx, dy := menuDir()
+	g.battleCur = grid.Move(g.battleCur, len(actions), g.battleCols(g.lastW), dx, dy)
+	if confirmPressed() {
 		g.act(actions[g.battleCur])
+		return
 	}
 	for i, k := range numberKeys {
 		if i < len(actions) && inpututil.IsKeyJustPressed(k) {
 			g.battleCur = i
 			g.act(actions[i])
+			return
 		}
+	}
+}
+
+// pop é o número de dano que sobe de quem apanhou
+type pop struct {
+	text  string
+	c     color.RGBA
+	enemy bool
+	left  int
+}
+
+const popFrames = 55
+
+func (g *Game) updatePops() {
+	alive := g.pops[:0]
+	for _, p := range g.pops {
+		if p.left--; p.left > 0 {
+			alive = append(alive, p)
+		}
+	}
+	g.pops = alive
+}
+
+func (g *Game) popChange(diff int, enemy bool) {
+	switch {
+	case diff < 0:
+		g.pops = append(g.pops, pop{fmt.Sprint(diff), colMonster, enemy, popFrames})
+	case diff > 0:
+		g.pops = append(g.pops, pop{fmt.Sprintf("+%d", diff), colHP, enemy, popFrames})
 	}
 }
 
@@ -55,6 +105,12 @@ func (g *Game) act(a run.ActionInfo) {
 	b := g.run.Battle()
 	enemyHP, hp := b.Enemy.HP, g.run.HP
 	g.run.Act(a.Action)
+	if g.tut != nil {
+		g.tut.acted = true
+	}
+	g.pops = nil
+	g.popChange(max(0, b.Enemy.HP)-enemyHP, true)
+	g.popChange(g.run.HP-hp, false)
 	if b.Enemy.HP < enemyHP {
 		g.hitEnemy = 14
 	}
@@ -75,6 +131,8 @@ func (g *Game) bar(dst *ebiten.Image, x, y, w float64, cur, total int, c color.R
 
 func enemyTitle(r *run.Run, m *run.Monster) string {
 	switch {
+	case m.Hole:
+		return "GLITCH · " + m.Name
 	case m.Glitch:
 		return "GLITCH de paradoxo"
 	case m.Warning:
@@ -137,12 +195,9 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	tile := art.TileSize * ts
 	// o palco usa só o que sobra acima do painel de baixo
 	// em tela larga os botões vão em 3 colunas e o painel fica mais baixo
-	cols := 2
-	if sw/g.cellW >= 90 {
-		cols = 3
-	}
-	rows := (len(g.run.Actions()) + cols - 1) / cols
-	menuH := g.cellH*4.4 + float64(rows)*(g.cellH+u*6) + u*10
+	cols, rows := g.battleCols(sw), g.battleRows(sw)
+	my := g.battleMenuTop(sw, sh)
+	menuH := sh - my - g.cellW
 	area := sh - menuH - g.cellW*2
 	stageY := math.Round(area * 0.58)
 	for y := 0.0; y < stageY; y += tile {
@@ -166,7 +221,7 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	ex, ey := sw*0.62-8*es, stageY-13*es
 	var tint *[4]float32
 	switch {
-	case b.Done:
+	case b.Done && !b.Lost:
 		// corrigido ou guardado no stash: some
 		a := float32(max(0, 30-g.overBattle)) / 30
 		tint = &[4]float32{a, a, a, a}
@@ -189,6 +244,18 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		px += shake * 2
 	}
 	g.drawSprite(dst, g.art.Player[art.ViewSide][art.FrameIdle], px, py+g.bob(0)*ps/g.zoom, ps, nil)
+
+	// depois da confissão o ORIG fica no meio dos dois até a luta acabar
+	if m.Boss() && (g.origIn > 0 || g.scene == scenePlay && g.storySeen["boss-merge"]) {
+		k := 1.0
+		if g.origIn > 0 {
+			k = min(1, float64(g.origIn)/35)
+			k = 1 - (1-k)*(1-k)
+		}
+		os := math.Floor(es * 0.6)
+		ox := -16*os + k*(sw*0.4+8*os)
+		g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], ox, stageY-11*os+math.Sin(float64(g.tick)/18)*os, os, nil)
+	}
 
 	// painel do inimigo
 	pad := g.cellW
@@ -230,7 +297,10 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		txt := b.Intent.Text
 		iw := g.adv(txt) + g.cellW*4
 		ix := min(sw-iw-pad, ex+16*es*0.8)
-		iy := ey - g.cellH*0.5
+		iy := max(pad, ey-g.cellH*1.5)
+		if m.Boss() {
+			iy = max(pad, iy-es*2) // ele é mais alto, o balão não pode tapar a cabeça
+		}
 		g.panel(dst, ix, iy, iw, g.cellH+u*8, intentColor(b.Intent.Kind).(color.RGBA))
 		g.icon(dst, g.intentIcon(b.Intent.Kind), ix+u*4, iy+u*4)
 		g.print(dst, ix+u*4+8*u+u*3, iy+u*4, txt, intentColor(b.Intent.Kind))
@@ -247,16 +317,26 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		}
 	}
 
-	// faixa de aviso de paradoxo
-	if r.CreatesParadox(m) && !b.Done {
-		warn := "! você tá no passado: corrigir esse bug cria um PARADOXO. o stash poupa."
-		wy := stageY + g.cellH*0.3
+	for _, p := range g.pops {
+		cx, cy := px+8*ps, py
+		if p.enemy {
+			cx, cy = ex+8*es, ey+4*es
+		}
+		cy -= float64(popFrames-p.left) * u * 0.6
+		w := g.advScaled(p.text, 2)
+		g.printScaled(dst, cx-w/2+u*2, cy+u*2, p.text, colPanelEdge, 2)
+		g.printScaled(dst, cx-w/2, cy, p.text, p.c, 2)
+	}
+
+	// aviso de paradoxo, colado no menu pra não passar por cima de ninguém
+	if r.CreatesParadox(m) && !b.Done && (g.tut == nil || g.tut.acted) {
+		warn := fit(g, "passado: matar cria um PARADOXO. com metade da vida ele cabe no stash.", sw-pad*2)
+		wy := my - g.cellH - u*6
 		g.box(dst, 0, wy, sw, g.cellH+u*4, hex(0x2a0f26), 0.9)
-		g.print(dst, (sw-g.adv(fit(g, warn, sw-pad*2)))/2, wy+u*2, fit(g, warn, sw-pad*2), colGlitch)
+		g.print(dst, (sw-g.adv(warn))/2, wy+u*2, warn, colGlitch)
 	}
 
 	// painel de baixo: log, você e o menu
-	my := sh - menuH - pad
 	g.panel(dst, pad, my, sw-pad*2, menuH, colPortal)
 	y = my + u*4
 	for i, l := range lastN(b.Log, 2) {
@@ -283,7 +363,6 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		}
 		x += g.icon(dst, img, x, y)
 	}
-	g.print(dst, x+g.cellW, y, r.Rank(), colLabel)
 	y += g.cellH + u*4
 
 	if b.Done {
@@ -298,7 +377,7 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		return
 	}
 
-	// ações em duas colunas de botões
+	// ações em tabela
 	acts := g.run.Actions()
 	colW := (sw - pad*4) / float64(cols)
 	for i, a := range acts {
@@ -306,9 +385,9 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 		by := y + float64(i/cols)*(g.cellH+u*6)
 		accent, fg := colPanelLight, colHUD
 		if !a.Enabled {
-			fg = colChecked
+			fg = colDisabled
 		}
-		if a.Action == run.ActMerge {
+		if a.Action == run.ActMerge || (a.Action == run.ActPop && a.Enabled) {
 			accent, fg = colPortal, colPortal
 		}
 		if i == g.battleCur {
@@ -330,7 +409,12 @@ func (g *Game) drawBattle(dst *ebiten.Image, b *run.Battle) {
 	// descrição do botão escolhido
 	if g.battleCur < len(acts) {
 		dy := y + float64(rows)*(g.cellH+u*6)
-		g.print(dst, pad*2, dy, fit(g, "› "+acts[g.battleCur].Desc, sw-pad*4), colHUDAccent)
+		a := acts[g.battleCur]
+		desc, c := a.Desc, color.Color(colHUDAccent)
+		if !a.Enabled {
+			desc, c = a.Why, colMonster
+		}
+		g.print(dst, pad*2, dy, fit(g, "› "+desc, sw-pad*4), c)
 	}
 }
 

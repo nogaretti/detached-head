@@ -161,9 +161,8 @@ func (g *Game) updateBanter() {
 	if g.tut != nil {
 		return
 	}
-	g.updateTalk()
 	prev := g.lastSeen
-	now := bantSnap{era: r.Era, reflog: r.InReflog(), stashes: r.Stashes, rank: r.Seniority, kills: r.Kills, file: r.File()}
+	now := bantSnap{era: r.Era, reflog: r.InReflog(), stashes: r.Stashes, rank: r.Seniority, kills: r.Kills, file: r.File(), returning: r.Returning}
 	if v := r.Vault(); v != nil {
 		now.vault, now.solved = true, v.Solved
 	}
@@ -173,7 +172,17 @@ func (g *Game) updateBanter() {
 		g.queue("era")
 		return
 	}
+	if r.Returning {
+		// na subida ele só fala da subida
+		if !prev.returning {
+			g.pending = nil
+		}
+		if now.era != prev.era {
+			g.queue("subida")
+		}
+	}
 	switch {
+	case r.Returning:
 	case now.era != prev.era && !now.reflog:
 		g.queue("era")
 	case now.reflog && !prev.reflog:
@@ -192,7 +201,7 @@ func (g *Game) updateBanter() {
 		g.queue("arquivo:" + now.file)
 	}
 
-	if g.talk != nil || r.Over() || r.Battle() != nil || g.cardLeft > 0 || g.hintLeft > 0 || !g.companionHere() {
+	if g.talk != nil || r.Over() || r.Battle() != nil || g.cardLeft > 0 || g.quiet > 0 || !g.companionHere() {
 		return
 	}
 	switch {
@@ -208,9 +217,14 @@ func (g *Game) updateBanter() {
 			if f := strings.TrimPrefix(id, "arquivo:"); f == r.File() {
 				g.fileTalk(f)
 			}
+		case id == "subida":
+			g.climbTalk()
+		// se ele demorou pra ter a vez e a situação já passou, melhor ficar quieto
+		case id == "cofre" && (r.Vault() == nil || r.Vault().Solved), id == "reflog" && !r.InReflog():
 		default:
 			g.situation(id)
 		}
+	case r.Returning:
 	case r.HP*4 <= r.MaxHP():
 		g.situation("vida")
 	case g.idle > 60*25:
@@ -240,8 +254,47 @@ func (g *Game) fileTalk(file string) {
 	}
 }
 
+// o ORIG nunca fez o caminho de volta, então na subida ele tá descobrindo junto
+func (g *Game) climbTalk() {
+	r := g.run
+	if r.Era == 0 || r.Era == len(r.Levels)-1 && r.Holes() == 0 {
+		return // na origem e na chegada quem fala é a cena
+	}
+	id := fmt.Sprint("subida", r.Era)
+	if r.Holes() > 0 {
+		g.chat(id, pick(id, [][]string{
+			{"tá vendo aquele rasgo? foi você que abriu, lá embaixo."},
+			{"tem buraco aqui. alguém faz falta nessa era."},
+			{"o código em volta ainda chama por ele. por isso não fecha sozinho."},
+		})...)
+		return
+	}
+	if r.Merged {
+		lines := [][]string{
+			{"eu nunca vi essa era por esse lado. é bonita."},
+			{"desculpa pelas outras noites. eu contei todas."},
+			{"da primeira vez eu quase te contei tudo bem aqui.", "aí você riu de uma piada minha, e eu quis mais uma noite."},
+			{"não precisa subir rápido, tá? se quiser olhar em volta, eu espero."},
+			{"você acha que alguém vai rodar git log um dia e ver que eu passei aqui?", "não vai. mas você viu."},
+			{"dá pra ver a luz lá de cima.", "eu achei que ia ter mais medo."},
+		}
+		g.chat(id, lines[(r.Era-1)%len(lines)]...)
+		return
+	}
+	lines := [][]string{
+		{"eu nunca vi essa era por esse lado."},
+		{"reparou que os bugs sumiram? eles sabem quando ninguém veio matar."},
+		{"olha. as suas pegadas da descida. dessa vez tem as da volta também."},
+		{"da primeira vez eu contei os degraus. depois parei. acho que vou contar de novo."},
+		{"tá quieto demais aqui. ele sempre fazia barulho."},
+		{"falta pouco. aí você dorme, e eu... eu continuo. era isso que eu queria."},
+	}
+	g.chat(id, lines[(r.Era-1)%len(lines)]...)
+}
+
 type bantSnap struct {
 	era, stashes, rank, kills int
 	reflog, vault, solved     bool
+	returning                 bool
 	file                      string
 }

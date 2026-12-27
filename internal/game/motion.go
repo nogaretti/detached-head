@@ -127,6 +127,9 @@ func (g *Game) trackMovers() {
 			g.mons[mo] = mv
 		}
 		mv.track(mo.Pos, m)
+		if mo.Boss() && !g.storySeen["boss"] {
+			mv.view, mv.flip = art.ViewUp, false // de costas até o encontro
+		}
 		mv.update()
 	}
 	for mo := range g.mons {

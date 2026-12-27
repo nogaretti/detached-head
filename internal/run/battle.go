@@ -3,12 +3,14 @@ package run
 import "fmt"
 
 const (
-	startFoco     = 3
-	focoEvery     = 12 // turnos pra recuperar 1 de foco
+	startFoco     = 2 // o foco é da luta: toda luta começa com isso, e não volta andando no mapa
+	blameFoco     = 1
+	revertFoco    = 2  // o que o revert devolve quando desfaz um golpe especial
+	stashBelow    = 50 // % de vida do bug pra caber no stash (igual o merge do boss)
+	heavyMult     = 3
 	maxBattleLog  = 5
 	forceDamage   = 10
-	forceRecoil   = 3
-	revertBonus   = 2
+	forceRecoil   = 2
 	replicateFrac = 4 // o bug recupera 1/4 da vida
 )
 
@@ -21,6 +23,7 @@ const (
 	ActForce
 	ActStash
 	ActMerge // só contra o boss, quando ele tá fraco
+	ActPop   // só na subida: solta um bug guardado
 )
 
 type ActionInfo struct {
@@ -29,6 +32,7 @@ type ActionInfo struct {
 	Desc    string
 	Cost    int
 	Enabled bool
+	Why     string // por que não dá pra usar agora
 }
 
 type IntentKind int
@@ -52,11 +56,11 @@ type Battle struct {
 	Intent Intent
 	Log    []string
 	Done   bool   // acabou (vitória ou stash), esperando o jogador confirmar
+	Lost   bool   // caiu na subida e o ORIG puxou de volta
 	Result string // o que aparece no fim
-	Phase  int    // fase do boss: 0, 1 (metade da vida), 2 (dá pra fazer merge)
+	Phase  int    // fase do boss: 0, 1 (perto da metade da vida), 2 (dá pra fazer merge)
 
 	blamed     bool
-	lastHit    int // último dano que o jogador levou, pro revert
 	lastDealt  int
 	lastAction Action
 	acted      bool
@@ -79,9 +83,12 @@ func (r *Run) CreatesParadox(m *Monster) bool {
 
 func (r *Run) startBattle(m *Monster) {
 	r.battle = &Battle{Enemy: m}
+	r.Foco = startFoco
 	switch {
 	case m.ID == mirrorID:
 		r.battle.say("HEAD@{1}, você de ontem à noite, bloqueia a origem.")
+	case m.Hole:
+		r.battle.say("o %s ainda tá aberto.", m.Name)
 	case m.Glitch:
 		r.battle.say("um glitch do tempo te encontrou.")
 	case m.Where != "" && !m.Warning:
@@ -93,11 +100,11 @@ func (r *Run) startBattle(m *Monster) {
 }
 
 var actionTable = []ActionInfo{
-	{ActDebug, "depurar", "ataque normal", 0, true},
-	{ActBlame, "git blame", "acha a fraqueza: o próximo golpe é crítico", 2, true},
-	{ActRevert, "git revert", "desfaz o último dano que você levou", 2, true},
-	{ActForce, "--force", fmt.Sprintf("%d de dano, mas te machuca %d", forceDamage, forceRecoil), 1, true},
-	{ActStash, "git stash", "guarda o bug e sai da luta sem matar", 3, true},
+	{ActDebug, "depurar", "ataque normal", 0, true, ""},
+	{ActBlame, "git blame", "+1 foco, e o próximo depurar é crítico", 0, true, ""},
+	{ActRevert, "git revert", "desfaz o que ele fizer agora. golpe especial devolve 2 de foco", 1, true, ""},
+	{ActForce, "--force", fmt.Sprintf("%d de dano, mas te machuca %d", forceDamage, forceRecoil), 1, true, ""},
+	{ActStash, "git stash", "guarda o bug sem matar (só com ele na metade da vida)", 3, true, ""},
 }
 
 // Actions é o menu de batalha, com o que dá pra usar agora.
@@ -105,20 +112,38 @@ func (r *Run) Actions() []ActionInfo {
 	out := make([]ActionInfo, len(actionTable))
 	copy(out, actionTable)
 	for i := range out {
-		out[i].Enabled = r.Foco >= out[i].Cost
+		if r.Foco < out[i].Cost {
+			out[i].Enabled = false
+			out[i].Why = fmt.Sprintf("falta foco: custa %d e você tem %d. o git blame dá foco.", out[i].Cost, r.Foco)
+		}
 		if out[i].Action == ActStash && r.battle != nil && r.battle.Enemy.ID == mirrorID {
 			out[i].Enabled = false
-			out[i].Desc = "não dá pra guardar o próprio reflexo"
+			out[i].Why = "não dá pra guardar o próprio reflexo."
+			continue
 		}
-		if out[i].Action == ActRevert && r.battle != nil && r.battle.lastHit == 0 {
+		if out[i].Action == ActStash && r.battle != nil && !r.battle.Enemy.weak() {
 			out[i].Enabled = false
+			out[i].Why = "ele ainda tá forte demais: só cabe no stash com metade da vida ou menos."
+		}
+	}
+	if r.Returning {
+		for i := range out {
+			if out[i].Action == ActStash {
+				out[i] = r.popAction()
+			}
 		}
 	}
 	if b := r.battle; b != nil && b.Enemy.ID == mirrorID && b.Phase >= 2 {
-		out = append(out, ActionInfo{ActMerge, "git merge", "junta a história dele com a sua, sem apagar ninguém", 0, true})
+		out = append(out, ActionInfo{ActMerge, "git merge", "junta a história dele com a sua, sem apagar ninguém", 0, true, ""})
 	}
 	return out
 }
+
+// sparable são os bugs de arquivo, os que faz sentido poupar
+func (m *Monster) sparable() bool { return !m.Glitch && !m.Warning && m.ID != mirrorID }
+
+// weak diz se o bug já apanhou o bastante pra caber no stash.
+func (m *Monster) weak() bool { return m.HP*100 <= m.MaxHP*stashBelow }
 
 // a fase sobe conforme o boss perde vida; cada fase nova tem fala na tela
 func (r *Run) updatePhase() {
@@ -130,8 +155,8 @@ func (r *Run) updatePhase() {
 	switch pct := m.HP * 100 / m.MaxHP; {
 	case pct <= mergeBelow && b.Phase < 2:
 		b.Phase = 2
-		b.say("ORIG: espera! você não precisa apagar ele.")
-	case pct <= 50 && b.Phase < 1:
+		b.say("HEAD@{1} abaixou a guarda.")
+	case pct <= halfBelow && b.Phase < 1:
 		b.Phase = 1
 		b.say("HEAD@{1} lembra de tudo que você esqueceu.")
 	}
@@ -148,7 +173,10 @@ func (r *Run) chooseIntent(m *Monster) Intent {
 	roll := r.rng.IntN(100)
 	switch {
 	case m.Glitch:
-		if roll < 50 {
+		if m.Hole && roll >= 70 {
+			return Intent{IntentHeavy, "prepara um ATAQUE FORTE"}
+		}
+		if roll < 40 {
 			return Intent{IntentCorrupt, "vai CORROMPER seu foco"}
 		}
 	case m.Warning:
@@ -183,26 +211,33 @@ func (r *Run) Act(a Action) {
 	}
 	r.Foco -= info.Cost
 	m := b.Enemy
+	wasWeak := m.weak()
 
 	switch a {
 	case ActDebug:
 		dmg := r.roll(r.atk())
-		if b.blamed {
+		crit := b.blamed
+		if crit {
 			dmg *= 2
 			b.blamed = false
-			b.say("CRÍTICO! o blame mostrou onde doi.")
 		}
 		m.HP -= dmg
 		b.lastDealt = dmg
-		b.say("você depurou %s (-%d)", m.Name, dmg)
+		// uma mensagem só: a tela mostra duas linhas, e o crítico não pode ficar de fora
+		switch {
+		case m.HP <= 0 && !wasWeak && m.sparable():
+			b.say("%s tá por um fio (-%d). apagar ou guardar?", m.Name, dmg)
+		case crit:
+			b.say("CRÍTICO! o blame mostrou onde dói: %s levou %d", m.Name, dmg)
+		default:
+			b.say("você depurou %s (-%d)", m.Name, dmg)
+		}
 	case ActBlame:
 		b.blamed = true
+		r.Foco = min(r.MaxFoco(), r.Foco+blameFoco)
 		b.say("git blame: %s. o próximo golpe é crítico.", blameLine(m))
 	case ActRevert:
-		heal := b.lastHit + revertBonus
-		r.HP = min(r.MaxHP(), r.HP+heal)
-		b.say("git revert: você recuperou %d de vida.", heal)
-		b.lastHit = 0
+		b.say("git revert no próximo commit de %s.", m.Name)
 	case ActForce:
 		m.HP -= forceDamage
 		r.HP -= forceRecoil
@@ -214,8 +249,16 @@ func (r *Run) Act(a Action) {
 		b.Done, b.Result = true, "git merge: as duas histórias viraram uma. a origem tá livre."
 		r.say("você fez merge com HEAD@{1}.")
 		return
+	case ActPop:
+		n := len(r.stashed) - 1
+		who := r.stashed[n]
+		r.stashed = r.stashed[:n]
+		m.HP -= popDamage
+		b.lastDealt = popDamage
+		b.say("%s lembrou de quem poupou ele: %s levou %d", who, m.Name, popDamage)
 	case ActStash:
 		r.Stashes++
+		r.stashed = append(r.stashed, m.Name)
 		r.removeHere(m)
 		b.Done, b.Result = true, fmt.Sprintf("você guardou %s com git stash. ninguém morreu.", m.Name)
 		r.say("%s foi pro stash.", m.Name)
@@ -232,6 +275,10 @@ func (r *Run) Act(a Action) {
 	if m.ID == mirrorID && m.HP <= 0 && b.Phase < 2 {
 		m.HP = 1
 	}
+	// o depurar nunca pula a metade da vida: sempre sobra a escolha entre apagar e guardar. o --force não pergunta
+	if a == ActDebug && m.HP <= 0 && !wasWeak && m.sparable() {
+		m.HP = 1
+	}
 	if m.HP <= 0 {
 		r.win(m)
 		return
@@ -239,7 +286,7 @@ func (r *Run) Act(a Action) {
 
 	r.enemyAct(m)
 	b.round++
-	if !r.Dead {
+	if !r.Dead && !b.Done {
 		r.updatePhase()
 		b.Intent = r.chooseIntent(m)
 	}
@@ -261,8 +308,17 @@ func (r *Run) enemyAct(m *Monster) {
 	b := r.battle
 	hit := func(dmg int) {
 		r.HP -= dmg
-		b.lastHit = dmg
 		b.say("%s te acertou (-%d)", m.Name, dmg)
+	}
+
+	if b.lastAction == ActRevert && b.Intent.Kind != IntentMimic {
+		if b.Intent.Kind == IntentAttack {
+			b.say("o ataque de %s foi revertido.", m.Name)
+			return
+		}
+		r.Foco = min(r.MaxFoco(), r.Foco+revertFoco)
+		b.say("revert em cheio! nada aconteceu e você ganhou %d de foco.", revertFoco)
+		return
 	}
 
 	switch b.Intent.Kind {
@@ -272,7 +328,7 @@ func (r *Run) enemyAct(m *Monster) {
 		if m.ID == mirrorID {
 			hit(r.roll(m.Atk) + 3) // o force push de ontem dói, mas não pode acabar com quem poupou todo mundo
 		} else {
-			hit(r.roll(m.Atk) * 2)
+			hit(r.roll(m.Atk) * heavyMult)
 		}
 	case IntentReplicate:
 		heal := max(2, m.MaxHP/replicateFrac)
@@ -280,15 +336,15 @@ func (r *Run) enemyAct(m *Monster) {
 		b.say("%s se replicou (+%d)", m.Name, heal)
 	case IntentCorrupt:
 		r.Foco = max(0, r.Foco-1)
-		hit(1)
-		b.say("o glitch corrompeu 1 de foco.")
+		r.HP--
+		b.say("o glitch te acertou (-1) e corrompeu 1 de foco.")
 	case IntentMimic:
 		switch b.lastAction {
 		case ActRevert:
 			m.HP = min(m.MaxHP, m.HP+b.lastDealt)
 			b.say("o reflexo também deu revert (+%d)", b.lastDealt)
 		case ActBlame:
-			b.say("o reflexo te encara de volta. ele sabe quem você e.")
+			b.say("o reflexo te encara de volta. ele sabe quem você é.")
 		default:
 			hit(max(1, b.lastDealt))
 		}
@@ -299,6 +355,10 @@ func (r *Run) enemyAct(m *Monster) {
 }
 
 func (r *Run) die() {
+	if r.Returning {
+		r.pullBack(r.battle.Enemy)
+		return
+	}
 	r.HP = 0
 	r.Dead = true
 	r.battle.say("Segmentation fault (core dumped).")
@@ -307,25 +367,35 @@ func (r *Run) die() {
 
 func (r *Run) win(m *Monster) {
 	b := r.battle
-	r.Foco = min(r.MaxFoco(), r.Foco+1)
 	paradox := r.CreatesParadox(m)
 	r.kill(m)
-	r.gainXP(m.MaxHP)
+	xp := m.MaxHP * 2 / 3
+	r.gainXP(xp)
 	b.Done = true
 	switch {
+	case m.Hole:
+		b.Result = fmt.Sprintf("git commit: o %s fechou.", m.Name)
 	case m.ID == mirrorID:
 		b.Result = "git reset --hard: HEAD@{1} se desfez. a origem tá livre."
 	case paradox:
 		b.Result = fmt.Sprintf("%s corrigido. PARADOXO: o futuro mudou.", m.Name)
 	default:
-		b.Result = fmt.Sprintf("%s corrigido. +1 foco, +%d xp.", m.Name, m.MaxHP)
+		b.Result = fmt.Sprintf("%s corrigido. +%d xp.", m.Name, xp)
 	}
 }
 
 // EndBattle fecha a tela de batalha depois do resultado.
 func (r *Run) EndBattle() {
 	if r.battle != nil && (r.battle.Done || r.Dead) {
+		boss := r.battle.Enemy.Boss()
 		r.battle = nil
+		if boss && !r.Dead {
+			// a luta é do lado da origem: resolveu, você já tá nela
+			r.World.Player = r.Origin
+			r.arrive()
+			return
+		}
+		r.checkHome()
 	}
 }
 

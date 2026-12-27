@@ -52,13 +52,25 @@ func (r *Run) enterVault() bool {
 	r.inVault = true
 	r.World.Map = it.vault.Map
 	r.World.Player = it.vault.Start
+	// se um bloco ficou na entrada, não dá pra aparecer em cima dele
+	for _, b := range it.vault.Boxes {
+		if b != it.vault.Start {
+			continue
+		}
+		if it.vault.Solved {
+			r.World.Player = it.vault.Exit
+		} else {
+			r.World.Player = it.vault.Reset()
+		}
+		break
+	}
 	switch {
 	case it.vault.Solved:
 		r.say("o cofre já tá aberto.")
 	case it.vault.Kind == puzzle.Conflict:
-		r.say("o hash tá atrás de um merge conflict. empurre os blocos pros marcadores.")
+		r.say("o hash tá atrás de um merge conflict.")
 	default:
-		r.say("o portão só abre com todos os testes passando. enter num teste conserta ele, mas inverte os vizinhos.")
+		r.say("o portão só abre com todos os testes passando.")
 	}
 	return true
 }

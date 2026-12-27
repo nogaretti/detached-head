@@ -25,8 +25,8 @@ func TestBlameDaCritico(t *testing.T) {
 	r, m := fight(t, 2)
 	m.HP, m.MaxHP, m.Atk = 100, 100, 0
 	r.Act(ActBlame)
-	if r.Foco != startFoco-2 {
-		t.Errorf("blame custa 2 de foco, sobrou %d", r.Foco)
+	if r.Foco != startFoco+blameFoco {
+		t.Errorf("blame dá %d de foco, ficou %d", blameFoco, r.Foco)
 	}
 	hp := m.HP
 	r.Act(ActDebug)
@@ -35,20 +35,58 @@ func TestBlameDaCritico(t *testing.T) {
 	}
 }
 
-func TestRevertDesfazODano(t *testing.T) {
-	r, m := fight(t, 2)
-	m.HP, m.MaxHP, m.Atk = 100, 100, 5
-	r.battle.Intent = Intent{Kind: IntentAttack}
-	r.Act(ActDebug)
-	hurt := r.HP
-	if hurt >= r.MaxHP() {
-		t.Fatal("o bug devia ter acertado")
+func TestRevertDesfazOGolpe(t *testing.T) {
+	for _, c := range []struct {
+		kind IntentKind
+		foco int
+	}{{IntentAttack, startFoco - 1}, {IntentHeavy, startFoco - 1 + revertFoco}, {IntentReplicate, startFoco - 1 + revertFoco}} {
+		r, m := fight(t, 2)
+		m.HP, m.MaxHP, m.Atk = 50, 100, 5
+		r.battle.Intent = Intent{Kind: c.kind}
+		r.Act(ActRevert)
+		if r.HP != r.MaxHP() || m.HP != 50 || r.Foco != c.foco {
+			t.Errorf("intenção %d: hp=%d bug=%d foco=%d, esperava foco %d", c.kind, r.HP, m.HP, r.Foco, c.foco)
+		}
 	}
-	m.Atk = 0
-	r.battle.Intent = Intent{Kind: IntentReplicate}
-	r.Act(ActRevert)
-	if r.HP <= hurt {
-		t.Errorf("revert devia curar: %d -> %d", hurt, r.HP)
+}
+
+func TestStashSoComBugFraco(t *testing.T) {
+	r, m := fight(t, 0)
+	r.Foco = 5
+	r.Act(ActStash)
+	if r.Battle().Done {
+		t.Fatal("bug inteiro não cabe no stash")
+	}
+	m.HP = m.MaxHP / 2
+	r.Act(ActStash)
+	if !r.Battle().Done || r.Stashes != 1 {
+		t.Error("na metade da vida devia caber")
+	}
+}
+
+func TestDepurarNoPassadoDeixaEscolher(t *testing.T) {
+	r, m := fight(t, 0)
+	m.HP, m.MaxHP, m.Atk = 3, 3, 0
+	r.Act(ActDebug)
+	if r.Battle().Done || m.HP != 1 {
+		t.Errorf("o primeiro golpe devia deixar por um fio: hp=%d", m.HP)
+	}
+	r, m = fight(t, 0)
+	m.HP, m.MaxHP = 3, 3
+	r.Act(ActForce)
+	if r.Paradox != 1 {
+		t.Error("o --force não pergunta")
+	}
+}
+
+func TestFocoNaoVoltaNoMapa(t *testing.T) {
+	r := New(threeEras(), nil)
+	r.Foco = 0
+	for range 50 {
+		r.Wait()
+	}
+	if r.Foco != 0 {
+		t.Error("esperar no mapa não pode dar foco")
 	}
 }
 
@@ -73,6 +111,7 @@ func TestSemFocoNaoUsa(t *testing.T) {
 
 func TestStashPoupaSemParadoxo(t *testing.T) {
 	r, m := fight(t, 0)
+	r.Foco, m.HP = 3, 1
 	r.Act(ActStash)
 	b := r.Battle()
 	if !b.Done || r.Paradox != 0 || r.Kills != 0 {
@@ -94,7 +133,7 @@ func TestVencerNoPassadoCriaParadoxo(t *testing.T) {
 	}
 	m.HP, m.Atk = 1, 0
 	r.Act(ActDebug)
-	if !r.Battle().Done || r.Paradox != 1 || r.Foco != startFoco+1 {
+	if !r.Battle().Done || r.Paradox != 1 || r.Foco != startFoco {
 		t.Errorf("vitoria no passado: done=%v paradoxo=%d foco=%d", r.Battle().Done, r.Paradox, r.Foco)
 	}
 }
@@ -119,7 +158,7 @@ func TestReflexoImita(t *testing.T) {
 
 func TestPromocao(t *testing.T) {
 	r, m := fight(t, 2)
-	m.HP, m.MaxHP, m.Atk = 1, ranks[1].XP, 0
+	m.HP, m.MaxHP, m.Atk = 1, ranks[1].XP*2, 0
 	hpBefore := r.MaxHP()
 	r.Act(ActDebug)
 	if r.Rank() != "júnior" || r.MaxHP() <= hpBefore {
@@ -128,9 +167,10 @@ func TestPromocao(t *testing.T) {
 }
 
 func TestStashNaoDaXP(t *testing.T) {
-	r, _ := fight(t, 2)
+	r, m := fight(t, 2)
+	r.Foco, m.HP = 3, 1
 	r.Act(ActStash)
-	if r.XP != 0 {
+	if r.Stashes != 1 || r.XP != 0 {
 		t.Error("stash não da experiência")
 	}
 }

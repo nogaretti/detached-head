@@ -41,6 +41,8 @@ func (g *Game) minimapImage() *ebiten.Image {
 		for x := range m.W {
 			p := world.Pos{X: x, Y: y}
 			switch m.At(p) {
+			case world.StairsUp, world.StairsDown, world.VaultDoor, world.Gate:
+				set(p, colStairs)
 			case world.Floor, world.Portal:
 				if reflog {
 					set(p, mmReflog)

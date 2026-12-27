@@ -59,12 +59,7 @@ func TestVencer(t *testing.T) {
 			break
 		}
 	}
-	if !r.Won {
-		t.Fatal("pisar na origem devia vencer o jogo")
-	}
-	turn := r.World.Turn
-	r.Wait()
-	if r.World.Turn != turn {
-		t.Error("depois de vencer o jogo para")
+	if r.Won || !r.Returning {
+		t.Fatal("pisar na origem devia começar a subida")
 	}
 }

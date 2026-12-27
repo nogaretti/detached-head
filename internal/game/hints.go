@@ -1,15 +1,10 @@
 package game
 
 import (
-	"math"
+	"strings"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
-	"github.com/nogaretti/detached-head/internal/puzzle"
 	"github.com/nogaretti/detached-head/internal/world"
 )
-
-const hintFrames = 60 * 7
 
 type hint struct {
 	id    string
@@ -23,8 +18,8 @@ var hints = []struct {
 }{
 	{hint{"inicio", []string{
 		"você tá no HEAD. pra voltar no tempo precisa do hash do commit anterior.",
-		"ele está escondido num dos arquivos de placa AMARELA (os que mudaram).",
-	}}, func(g *Game) bool { return g.run.World.Turn == 0 && g.playFrames > 40 }},
+		"ele tá escondido num dos arquivos de placa AMARELA (os que mudaram).",
+	}}, func(g *Game) bool { return g.run.World.Turn < 40 && g.playFrames > 40 }},
 
 	{hint{"pegou", []string{
 		"com o hash na mão, aperte , pra voltar uma era. dá pra viajar daqui de dentro:",
@@ -40,11 +35,11 @@ var hints = []struct {
 	{hint{"auto", []string{
 		"dica: aperte t pra andar sozinho até o objetivo (para se aparecer bug).",
 		"e z pra descansar até curar.",
-	}}, func(g *Game) bool { return g.run.World.Turn >= 15 }},
+	}}, func(g *Game) bool { return g.run.World.Turn >= 15 && !g.usedAuto }},
 
 	{hint{"hotfix", []string{
 		"o kit verde é um hotfix: pise nele pra recuperar vida.",
-	}}, func(g *Game) bool { return len(g.run.Hotfixes()) > 0 }},
+	}}, func(g *Game) bool { return g.hotfixNear(6) }},
 
 	{hint{"porta", []string{
 		"cada sala é um arquivo. o alçapão dourado no meio é a porta.",
@@ -55,16 +50,6 @@ var hints = []struct {
 		"a porta de metal com # é um COFRE: o hash tá trancado lá dentro.",
 		"pise nela e aperte enter. cada cofre é um puzzle.",
 	}}, func(g *Game) bool { return g.nearTile(world.VaultDoor, 5) }},
-
-	{hint{"conflito", []string{
-		"MERGE CONFLICT: empurre os blocos (<<< === >>>) até os marcadores amarelos.",
-		"só dá pra empurrar, não puxar. backspace desfaz, r recomeça.",
-	}}, func(g *Game) bool { v := g.run.Vault(); return v != nil && v.Kind == puzzle.Conflict && !v.Solved }},
-
-	{hint{"testes", []string{
-		"TESTES QUEBRADOS: enter num teste conserta ele, mas os vizinhos em cruz",
-		"invertem junto (teste frágil é assim). deixe todos verdes pra abrir o portão.",
-	}}, func(g *Game) bool { v := g.run.Vault(); return v != nil && v.Kind == puzzle.Tests && !v.Solved }},
 
 	{hint{"ajuda-testes", []string{
 		"tá difícil? relaxa, esse é chato mesmo. eu marquei um teste que faz parte da solução.",
@@ -98,11 +83,6 @@ var hints = []struct {
 		"PARADOXO: você matou um bug no passado e o futuro mudou.",
 		"as eras seguintes vão ter glitches e chão corrompido.",
 	}}, func(g *Game) bool { return g.run.Paradox > 0 && g.run.Era > 0 }},
-
-	{hint{"gênese", []string{
-		"GÊNESE: o primeiro commit do repositório.",
-		"a origem tá dentro do maior arquivo. siga a bússola até a porta.",
-	}}, func(g *Game) bool { return g.run.Era == 0 && !g.run.InReflog() }},
 
 	{hint{"vida", []string{
 		"vida baixa. se afaste dos bugs e aperte z pra descansar,",
@@ -148,54 +128,22 @@ func abs(n int) int {
 	return n
 }
 
+// updateHints começa a primeira dica que ainda vale. A condição só importa na hora de começar:
+// depois disso o ORIG termina de falar, mesmo se o jogador andou.
 func (g *Game) updateHints() {
-	if g.hintLeft > 0 {
-		g.hintLeft--
+	if g.run.Returning {
+		return // as dicas são todas da descida
 	}
-	// se a situação da dica passou (ex: entrou no arquivo), ela some rápido
-	if g.hintLeft > 40 && g.hintWhen != nil && !g.hintWhen(g) {
-		g.hintLeft = 40
-	}
-	if g.hintLeft > 60 { // não atropela a dica que tá na tela
+	if g.cardLeft > 0 || g.run.Over() || g.run.Battle() != nil {
 		return
 	}
 	for _, h := range hints {
 		if g.hintsSeen[h.id] || !h.when(g) {
 			continue
 		}
-		g.hintsSeen[h.id] = true
-		g.hint, g.hintLeft, g.hintWhen = h.hint, hintFrames, h.when
+		if g.speak(true, strings.Join(h.lines, " ")) {
+			g.hintsSeen[h.id] = true
+		}
 		return
-	}
-}
-
-func (g *Game) drawHint(dst *ebiten.Image, bottomRow int) {
-	if g.hintLeft == 0 {
-		return
-	}
-	w := 0.0
-	for _, l := range g.hint.lines {
-		w = max(w, g.adv(l))
-	}
-	sw := float64(dst.Bounds().Dx())
-	pad := g.cellW
-	h := float64(len(g.hint.lines)) * g.cellH
-	// quem dá as dicas é o ORIG, com a carinha do lado do texto
-	face := math.Floor(max(h, g.cellH*2) / 16)
-	faceW := 16*face + pad
-	x := (sw-w-faceW)/2 + faceW
-	y := float64(bottomRow)*g.cellH - h - g.cellH*2.5 // acima do aviso da escada
-
-	// some devagar no final
-	alpha := float32(min(1, float64(g.hintLeft)/40))
-	if alpha < 1 {
-		g.box(dst, x-pad-faceW, y-g.cellH*0.3, w+pad*2+faceW, h+g.cellH*0.6, colBackground, 0.9*alpha)
-	} else {
-		g.panel(dst, x-pad-faceW, y-g.cellH*0.3, w+pad*2+faceW, h+g.cellH*0.6, hex(0xc58fdb))
-		g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], x-faceW, y+(h-16*face)/2, face, nil)
-	}
-	for _, l := range g.hint.lines {
-		g.print(dst, x, y, l, colHUDAccent)
-		y += g.cellH
 	}
 }

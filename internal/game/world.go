@@ -149,7 +149,7 @@ func (g *Game) updateCamera() {
 	fx, fy := g.pl.pos()
 	tx, ty := fx*t, fy*t
 	// mapa pequeno (cofre) que cabe inteiro entre o painel do objetivo e as dicas fica parado nesse meio
-	top, bottom := g.cellH*4.5, g.viewH-g.cellH*5
+	top, bottom := g.cellH*2, g.viewH-g.cellH*5
 	if m := g.run.World.Map; g.viewW > 0 && float64(m.W)*t < g.viewW*0.9 && float64(m.H)*t < bottom-top {
 		mid := (top + bottom) / 2
 		tx, ty = float64(m.W-1)*t/2, float64(m.H-1)*t/2-(mid-g.viewH/2)
@@ -250,7 +250,11 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 	g.drawVault(dst, ox, oy)
 
 	// itens e monstros por cima do chão
-	if g.run.OriginVisible() {
+	if r := g.run; r.Returning && !r.InFile() && r.Era == len(r.Levels)-1 && !r.Won {
+		px, py := screen(r.Levels[r.Era].Start)
+		g.drawSprite(dst, g.art.Origin, px, py+g.bob(3), g.zoom, nil)
+	}
+	if g.run.OriginVisible() && !g.run.Returning {
 		px, py := screen(g.run.Origin)
 		g.drawSprite(dst, g.art.Origin, px, py+g.bob(3), g.zoom, nil)
 	}
@@ -271,6 +275,7 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 		g.drawMonster(dst, mo, px, py)
 	}
 
+	g.drawGhost(dst, ox, oy)
 	px, py := at(&g.pl)
 	if g.run.Won {
 		g.drawSprite(dst, g.art.Glitch, px+float64(rand.IntN(3)-1)*g.zoom, py, g.zoom, nil)

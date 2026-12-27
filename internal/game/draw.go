@@ -14,14 +14,12 @@ import (
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
-const hudRows = 3
-
 func (g *Game) drawPlay(screen *ebiten.Image) {
 	screen.Fill(colBackground)
 
 	sw, sh := screen.Bounds().Dx(), screen.Bounds().Dy()
-	rows := int(float64(sh)/g.cellH) - hudRows
-	g.drawWorld(screen, float64(sw), float64(rows)*g.cellH)
+	worldH := float64(sh) - g.hudHeight()
+	g.drawWorld(screen, float64(sw), worldH)
 
 	if g.flash > 0 {
 		g.tint(screen, colGlitch, float32(g.flash)/flashFrames*0.25)
@@ -30,21 +28,25 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 		g.drawMinimap(screen)
 		return
 	}
-	if !g.run.Over() && g.run.Battle() == nil {
-		g.drawTalk(screen)
-		g.drawCard(screen)
-		g.drawObjective(screen)
-		g.drawStairsPrompt(screen, rows)
-		if g.tut == nil {
-			g.drawHint(screen, rows)
+	paused := g.scene == scenePause // na pausa a informação tá na própria pausa
+	if !paused && !g.run.Over() && g.run.Battle() == nil {
+		if g.cardLeft > 0 && !g.run.InReflog() {
+			g.drawCard(screen)
+		} else {
+			g.drawObjective(screen)
 		}
+		g.drawSpeaking(screen)
+		g.drawSpeech(screen)
+		g.drawStairsPrompt(screen)
 	}
-	g.drawHUD(screen, rows)
+	if !paused {
+		g.drawHUD(screen)
+	}
 	if b := g.run.Battle(); b != nil && !g.run.Dead {
 		g.drawBattle(screen, b)
 	}
-	if !g.showMap {
-		g.drawTutorial(screen, rows)
+	if !paused {
+		g.drawTutorial(screen)
 	}
 	switch {
 	case g.run.Won:
@@ -136,90 +138,6 @@ func (g *Game) tint(dst *ebiten.Image, c color.RGBA, alpha float32) {
 	dst.DrawImage(g.pixel, op)
 }
 
-func (g *Game) drawHUD(dst *ebiten.Image, row int) {
-	r := g.run
-	sw := float64(dst.Bounds().Dx())
-	top := float64(row) * g.cellH
-	g.panel(dst, 0, top, sw, float64(dst.Bounds().Dy())-top, colPortal)
-	pad := g.cellW * 1.5
-	y := top + g.ui*3
-
-	// as duas últimas mensagens, a mais nova mais forte
-	for i, msg := range lastN(r.Log, 2) {
-		c := colHUD
-		if i == 1 || len(r.Log) == 1 {
-			c = colHUDAccent
-		}
-		g.print(dst, pad, y, fit(g, msg, sw-2*pad), c)
-		y += g.cellH
-	}
-
-	x := pad
-	gap := g.cellW * 1.5
-	chip := func(label string, bg, fg color.RGBA) {
-		w := g.adv(label) + g.cellW
-		g.box(dst, x, y, w, g.cellH, bg, 1)
-		g.print(dst, x+g.cellW/2, y, label, fg)
-		x += w + gap
-	}
-
-	if r.InReflog() {
-		chip("REFLOG", hex(0x3a2a4f), colDirLabel)
-	} else if era := r.Levels[r.Era].Era; era.Hash != "" {
-		chip(g.eraTag()+" "+era.Hash[:7], colPanelLight, colHUDAccent)
-	}
-
-	x += g.icon(dst, g.art.Heart, x, y) + g.ui*2
-	hpColor := colHP
-	if r.HP*3 < r.MaxHP() {
-		hpColor = colMonster
-	}
-	barW := g.cellW * 8
-	g.meter(dst, x, y, barW, r.HP, r.MaxHP(), hpColor)
-	x += barW + g.ui*2
-	hp := fmt.Sprintf("%d/%d", r.HP, r.MaxHP())
-	g.print(dst, x, y, hp, hpColor)
-	x += g.adv(hp) + gap
-
-	for i := range r.MaxFoco() {
-		img := g.art.FocoEmpty
-		if i < r.Foco {
-			img = g.art.Foco
-		}
-		x += g.icon(dst, img, x, y)
-	}
-	x += gap
-
-	chip(r.Rank(), hex(0x1b2438), colLabel)
-
-	if r.Era > 0 && !r.InReflog() {
-		var tint *[4]float32
-		label, c := "ok", colOrigin
-		if !r.HasKey() {
-			tint = &[4]float32{0.35, 0.35, 0.4, 1}
-			label, c = fmt.Sprintf("%d suspeitos", len(r.Changed())), colModified
-			if len(r.Changed()) == 1 {
-				label = "1 suspeito"
-			}
-		}
-		s := g.cellH / 16
-		g.drawSprite(dst, g.art.Hash, x, y, s, tint)
-		x += g.cellH + g.ui
-		g.print(dst, x, y, label, c)
-		x += g.adv(label) + gap
-	}
-	if r.Paradox > 0 {
-		x += g.iconBig(dst, g.art.Glitch, x, y) + g.ui
-		n := fmt.Sprint(r.Paradox)
-		g.print(dst, x, y, n, colGlitch)
-		x += g.adv(n) + gap
-	}
-
-	if room := sw - x - pad; room > g.cellW*4 {
-		g.print(dst, x, y, fit(g, g.whereAmI(), room), colHUD)
-	}
-}
-
 func (g *Game) eraTag() string {
 	r := g.run
 	switch r.Era {
@@ -266,35 +184,39 @@ func (g *Game) whereAmI() string {
 }
 
 // quando o jogador tá em cima de uma escada, diz o que o enter faz
-func (g *Game) drawStairsPrompt(dst *ebiten.Image, bottomRow int) {
-	var s string
+func (g *Game) stairsPrompt() string {
 	v := g.run.Vault()
 	switch g.run.World.Map.At(g.run.World.Player) {
 	case world.VaultDoor:
-		s = "abrir o cofre"
+		return "abrir o cofre"
 	case world.StairsUp:
-		s = "sair do arquivo"
 		if v != nil {
-			s = "sair do cofre"
+			return "sair do cofre"
 		}
+		return "sair do arquivo"
 	case world.Floor:
 		if v == nil || v.Solved || v.PlateAt(g.run.World.Player) < 0 {
-			return
+			return ""
 		}
-		s = "consertar o teste (os vizinhos invertem)"
+		return "consertar o teste (os vizinhos invertem)"
 	case world.StairsDown:
 		r := g.run.Level().RoomAt(g.run.World.Player)
-		if r == nil {
-			return
+		if r != nil {
+			return "entrar em " + path.Base(r.Path)
 		}
-		s = "entrar em " + path.Base(r.Path)
-	default:
+	}
+	return ""
+}
+
+func (g *Game) drawStairsPrompt(dst *ebiten.Image) {
+	s := g.stairsPrompt()
+	if s == "" {
 		return
 	}
 	keyW := g.adv("ENTER") + 4*g.ui
 	w := keyW + g.cellW + g.adv(s)
 	x := (float64(dst.Bounds().Dx()) - w) / 2
-	y := float64(bottomRow-2) * g.cellH
+	y := g.speechBase(dst) + g.cellH*0.5
 	g.panel(dst, x-g.cellW, y-g.ui*3, w+g.cellW*2, g.cellH+g.ui*6, colStairs)
 	x += g.keycap(dst, x, y, "ENTER") + g.cellW
 	g.print(dst, x, y, s, colStairs)

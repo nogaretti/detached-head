@@ -243,6 +243,9 @@ func (g *Game) wantedTrack() track {
 	}
 	switch g.scene {
 	case sceneCut:
+		if g.cut != nil && g.cut.beat().mute {
+			return trackNone
+		}
 		if boss || (g.cut != nil && g.cut.beat().boss) {
 			return trackBoss
 		}
@@ -255,6 +258,8 @@ func (g *Game) wantedTrack() track {
 			return trackCinema
 		case boss:
 			return trackBoss
+		case g.tut == nil && g.originSilence():
+			return trackNone
 		}
 		return trackExplore
 	}

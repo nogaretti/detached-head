@@ -13,6 +13,7 @@ var (
 	colPlayer     = hex(0xf2c14e)
 	colLabel      = hex(0x7f9cd8)
 	colDirLabel   = hex(0xc58fdb)
+	colOrig       = hex(0xc58fdb)
 	colHUD        = hex(0x8a90a8)
 	colHUDAccent  = hex(0xe8e9f0)
 
@@ -34,6 +35,7 @@ var (
 	colFileWall    = hex(0x34405a)
 	colModified    = hex(0xe8c547)
 	colChecked     = hex(0x55596b)
+	colDisabled    = hex(0x6f7489)
 )
 
 type ebitenColor = color.RGBA

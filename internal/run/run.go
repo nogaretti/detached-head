@@ -31,7 +31,10 @@ type Run struct {
 	Kills     int
 	Stashes   int
 	Log       []string
+	Said      int  // quantas mensagens já saíram, contando as que o Log esqueceu
 	Tutorial  bool // treino: sem warnings, cofre mais fácil e o passado sem monstro
+	Returning bool // já achou a origem e tá subindo de volta pro HEAD
+	Closed    int  // buracos fechados na subida
 	Merged    bool // fez merge com o reflexo em vez de apagar ele
 
 	// a origem fica dentro de OriginFile na era 0; Origin só é conhecido depois de entrar lá
@@ -50,6 +53,9 @@ type Run struct {
 
 	battle *Battle
 
+	scars   []scar   // quem o jogador apagou do passado, e onde
+	stashed []string // quem ele guardou
+
 	autoPath   []world.Pos
 	autoTarget world.Pos
 	autoMap    *world.Map
@@ -59,6 +65,7 @@ type Run struct {
 	unlocked map[int]bool            // eras do passado que já dá pra visitar
 	checked  map[int]map[string]bool // arquivos já vasculhados em cada era
 	chasing  map[int]string          // suspeito pra onde a bússola aponta em cada era
+	found    map[int]string          // arquivo onde o jogador já viu o hash e saiu sem ele
 
 	monsters  map[int][]*Monster
 	killedAt  map[string]int // arquivo -> primeira era em que o bug dele morreu
@@ -87,6 +94,7 @@ func New(levels []dungeon.Level, src Source) *Run {
 		src:        src,
 		interiors:  map[string]*interior{},
 		chasing:    map[int]string{},
+		found:      map[int]string{},
 	}
 	r.setupKeys()
 	r.ensureEra(era)
@@ -110,6 +118,7 @@ func (r *Run) Level() *dungeon.Level {
 func (r *Run) InReflog() bool { return r.reflog != nil }
 
 func (r *Run) say(format string, args ...any) {
+	r.Said++
 	r.Log = append(r.Log, fmt.Sprintf(format, args...))
 	if len(r.Log) > maxLog {
 		r.Log = r.Log[len(r.Log)-maxLog:]
@@ -144,13 +153,19 @@ func (r *Run) Move(d world.Pos) {
 	if r.reflog != nil && r.World.Map.At(r.World.Player) == world.Portal {
 		r.leaveReflog()
 	}
-	r.pickKey()
-	r.pickHotfix()
-	r.checkOrigin()
+	r.arrive()
 	if r.Won {
 		return
 	}
 	r.afterTurn()
+}
+
+// arrive resolve o que tem no chão onde o jogador parou, não importa se ele andou, entrou ou viajou
+func (r *Run) arrive() {
+	r.pickKey()
+	r.pickHotfix()
+	r.checkOrigin()
+	r.checkHome()
 }
 
 // Wait passa o turno sem fazer nada.
@@ -168,6 +183,8 @@ func (r *Run) Travel(dir int) bool {
 	switch {
 	case r.busy():
 		return false
+	case r.Returning:
+		return r.climb(dir)
 	case r.reflog != nil:
 		r.say("o tempo não corre no reflog. ache o portal.")
 		return false
@@ -178,7 +195,7 @@ func (r *Run) Travel(dir int) bool {
 		r.say("não dá pra ir além do HEAD.")
 		return false
 	case dir < 0 && !r.unlocked[target]:
-		r.say("você precisa do hash do commit anterior. ele tá num dos arquivos modificados (placa amarela).")
+		r.say("falta o hash do commit anterior: procure nas placas amarelas.")
 		return false
 	}
 
@@ -300,12 +317,9 @@ func (r *Run) afterTurn() {
 	r.tick()
 }
 
-// regenera vida e foco com o passar dos turnos
+// regenera vida com o passar dos turnos
 func (r *Run) tick() {
 	if r.World.Turn%regenEvery == 0 && r.HP < r.MaxHP() {
 		r.HP++
-	}
-	if r.World.Turn%focoEvery == 0 && r.Foco < r.MaxFoco() {
-		r.Foco++
 	}
 }

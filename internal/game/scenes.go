@@ -151,12 +151,16 @@ var helpText = []textLine{
 	{"PARADOXOS", colOrigin},
 	{"matar um bug no passado apaga ele do futuro, mas cria um paradoxo.", colHUD},
 	{"paradoxos viram glitches nas eras seguintes. escolha bem.", colHUD},
-	{"no primeiro commit te espera HEAD@{1}. quando ele enfraquece, aparece o git merge:", colHUD},
-	{"apagar ou juntar, e quantos paradoxos você deixou, decidem o final.", colHUD},
+	{"no primeiro commit tem alguém te esperando. o que você fizer com ele,", colHUD},
+	{"e quantos paradoxos você deixou pelo caminho, decidem o final.", colHUD},
+	{"depois da origem tem a volta: suba com . até o HEAD. cada paradoxo é um buraco pra fechar,", colHUD},
+	{"e quem você guardou no stash ajuda na luta com o stash pop.", colHUD},
 	{"", nil},
 	{"BATALHA", colOrigin},
 	{"esbarrar num bug abre a batalha. a intenção dele aparece antes da sua vez.", colHUD},
-	{"git blame, revert, --force e stash gastam foco ●. stash poupa o bug.", colHUD},
+	{"cada luta começa com 2 de foco ●. o git blame dá mais 1; revert, --force e stash gastam.", colHUD},
+	{"o revert desfaz o que o bug fizer no turno: use quando ele preparar algo forte.", colHUD},
+	{"o stash poupa o bug, mas só com metade da vida dele ou menos. o --force não perdoa.", colHUD},
 	{"corrigir bugs dá xp: estagiário -> júnior -> pleno -> sênior -> staff.", colHUD},
 	{"o stash não dá xp. poupar o passado tem um preço.", colHUD},
 	{"", nil},
@@ -254,7 +258,8 @@ func (g *Game) drawHelp(dst *ebiten.Image) {
 func (g *Game) drawPause(dst *ebiten.Image) {
 	g.tint(dst, colBackground, 0.8)
 	sh := float64(dst.Bounds().Dy())
-	y := sh/2 - g.cellH*6
+	y := max(sh/2-g.cellH*6, g.cellH*4)
+	g.drawPauseInfo(dst, y-g.cellH*3.7)
 	g.printScaled(dst, (float64(dst.Bounds().Dx())-g.advScaled("PAUSA", 2))/2, y, "PAUSA", colOrigin, 2)
 	g.drawMenu(dst, &g.pauseMenu, y+g.cellH*3)
 }

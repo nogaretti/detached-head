@@ -5,12 +5,15 @@ import (
 	"image/color"
 	"math"
 	"math/rand/v2"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/nogaretti/detached-head/internal/art"
 	"github.com/nogaretti/detached-head/internal/run"
+	"github.com/nogaretti/detached-head/internal/world"
 )
 
 // As cenas da história: uma ilustração em cima e uma caixa de fala embaixo,
@@ -31,6 +34,8 @@ const (
 	picMerge  // você e o reflexo virando um só
 	picBye    // o ORIG sumindo
 	picAlone  // você e a origem depois da luta
+	picVisor  // o pager de perto, com o hash de quem liga
+	picBelow  // ele acordando lá embaixo
 	picBlack
 )
 
@@ -41,7 +46,26 @@ type focus int
 const (
 	focusPlayer focus = iota
 	focusBoss
+	focusGhost
 )
+
+// o vulto que aparece no meio do caminho
+type ghostState int
+
+const (
+	ghostNone ghostState = iota
+	ghostStand
+	ghostLeave
+)
+
+const ghostStep = 8 // frames por tile
+
+// reply é uma resposta do jogador no meio da conversa
+type reply struct {
+	label string
+	seen  string // marca em storySeen, pra cena mais pra frente lembrar
+	then  []beat
+}
 
 type beat struct {
 	pic   pic
@@ -52,6 +76,18 @@ type beat struct {
 	boss  bool // o card entra batendo, com faixa vermelha
 	shake bool
 	focus focus // em quem a câmera fica nas cenas dentro do mapa
+
+	wait    int     // silêncio antes de o texto começar, em frames
+	auto    int     // sem texto: passa sozinho depois desses frames
+	mute    bool    // a música para
+	ring    bool    // o pager toca
+	calm    bool    // o pager fica quieto na mesa
+	turn    bool    // o reflexo se vira pra você
+	enter   bool    // o ORIG entra na tela da luta
+	zoom    float64 // quanto a câmera chega perto no mapa; 0 é o padrão
+	scrawl  string  // recado riscado no chão
+	ghost   ghostState
+	replies []reply
 }
 
 type cutscene struct {
@@ -64,6 +100,11 @@ type cutscene struct {
 	fade   int
 	choice *menu
 	end    func(choice string)
+	ask    *menu   // as respostas da fala atual
+	zoom   float64 // aproximação atual, vai deslizando até a da fala
+	lift   float64 // a imagem sobe pra lista de respostas não tapar ninguém
+	ghost  []world.Pos
+	ghostT int  // frames desde que o vulto começou a andar
 	ending bool // fechando as faixas pra sair
 }
 
@@ -105,6 +146,7 @@ func (g *Game) interlude(id string, beats ...beat) {
 		return
 	}
 	g.storySeen[id] = true
+	g.updateCompanion() // quem acabou de chegar no mapa traz o ORIG junto
 	g.play(&cutscene{beats: beats, end: func(string) { g.scene = scenePlay }})
 }
 
@@ -117,7 +159,7 @@ func (g *Game) next() {
 	prev := c.beat()
 	c.i, c.chars, c.at = c.i+1, 0, 0
 	b := c.beat()
-	if b.pic != prev.pic || b.focus != prev.focus {
+	if b.pic != prev.pic {
 		c.fade = fadeFrames
 		c.picAt = 0
 	}
@@ -140,7 +182,29 @@ func (g *Game) updateCut() {
 	if c.beat().pic == picWorld {
 		g.aimCamera(c.beat().focus)
 	}
-	if !c.typed() && c.at > 10 {
+	b := c.beat()
+	if c.at == 1 {
+		if b.ring {
+			g.sfx.play(sfxPager)
+		}
+		if boss := g.sceneBoss(); b.turn && boss != nil {
+			g.moverOf(boss).face(g.run.World.Player)
+		}
+	}
+	if b.enter && c.at == 1 {
+		g.origIn = 1
+	}
+	c.zoom = max(1, c.zoom)
+	c.zoom += (b.closeUp() - c.zoom) * 0.045
+	lift := 0.0
+	if c.ask != nil || c.typed() && len(b.replies) > 0 {
+		lift = float64(len(b.replies)) * (g.cellH + g.ui*12) * 0.6
+	}
+	c.lift += (lift - c.lift) * 0.15
+	if b.ghost == ghostLeave {
+		c.ghostT++
+	}
+	if !c.typed() && c.at > 10+b.wait {
 		before := int(c.chars)
 		c.chars += 1.1
 		text := []rune(c.beat().text)
@@ -162,6 +226,14 @@ func (g *Game) updateCut() {
 		}
 		return
 	}
+	if c.typed() && len(b.replies) > 0 {
+		g.updateReplies()
+		return
+	}
+	if b.text == "" && b.auto > 0 && c.at >= b.auto {
+		g.next()
+		return
+	}
 	if !confirmPressed() || c.at < 12 {
 		return
 	}
@@ -172,10 +244,92 @@ func (g *Game) updateCut() {
 	g.next()
 }
 
+const mapCloseUp = 2 // no mapa normal os bonecos ficam pequenos demais pra uma cena
+
+func (b beat) closeUp() float64 {
+	switch {
+	case b.pic != picWorld:
+		return 1
+	case b.zoom > 0:
+		return b.zoom
+	}
+	return mapCloseUp
+}
+
+// a resposta escolhida entra na cena logo depois da fala atual
+func (g *Game) updateReplies() {
+	c := g.cut
+	b := &c.beats[c.i]
+	if c.ask == nil {
+		c.ask = &menu{}
+		for i, r := range b.replies {
+			c.ask.items = append(c.ask.items, menuItem{id: strconv.Itoa(i), label: r.label})
+		}
+	}
+	id := c.ask.update()
+	if id == "" {
+		return
+	}
+	n, _ := strconv.Atoi(id)
+	r := b.replies[n]
+	if r.seen != "" {
+		g.storySeen[r.seen] = true
+	}
+	g.sfx.play(sfxSelect)
+	b.replies, c.ask = nil, nil
+	c.beats = slices.Insert(c.beats, c.i+1, r.then...)
+	g.next()
+}
+
+func (g *Game) sceneBoss() *run.Monster {
+	if g.run == nil {
+		return nil
+	}
+	return g.boss()
+}
+
+// onde o vulto tá, em tiles, e quanto dele ainda dá pra ver
+func (c *cutscene) ghostPos() (x, y float64, alpha float32) {
+	at := float64(c.ghostT) / ghostStep
+	i := min(int(at), len(c.ghost)-1)
+	j := min(i+1, len(c.ghost)-1)
+	k := at - math.Floor(at)
+	a, b := c.ghost[i], c.ghost[j]
+	left := float64(len(c.ghost)-1) - at
+	return float64(a.X) + float64(b.X-a.X)*k, float64(a.Y) + float64(b.Y-a.Y)*k, float32(max(0, min(1, left/3)))
+}
+
+func (g *Game) drawGhost(dst *ebiten.Image, ox, oy float64) {
+	if g.scene != sceneCut || g.cut == nil || len(g.cut.ghost) == 0 || g.cut.beat().ghost == ghostNone {
+		return
+	}
+	c := g.cut
+	x, y, a := c.ghostPos()
+	mv := mover{at: c.ghost[0]}
+	mv.face(g.run.World.Player)
+	frame := art.FrameIdle
+	if c.ghostT > 0 {
+		i := min(c.ghostT/ghostStep, len(c.ghost)-2)
+		mv.at = c.ghost[i]
+		mv.face(c.ghost[i+1])
+		frame = art.FrameStepA + (c.ghostT/ghostStep)%2
+	}
+	t := g.tile()
+	// quase só a silhueta: dá pra ver o capuz, não a cara
+	g.drawSpriteFlip(dst, g.art.Mirror[mv.view][frame], ox+x*t, oy+y*t, g.zoom, &[4]float32{0.4 * a, 0.4 * a, 0.4 * a, a}, mv.flip)
+}
+
 // câmera das cenas no mapa desliza até quem tá em foco
 func (g *Game) aimCamera(f focus) {
 	t := g.tile()
 	p := g.run.World.Player
+	speed := 0.06
+	if f != focusPlayer {
+		speed = 0.035
+	}
+	if f == focusGhost && len(g.cut.ghost) > 0 {
+		p = g.cut.ghost[0]
+	}
 	if f == focusBoss {
 		for _, m := range g.run.Monsters() {
 			if m.Boss() {
@@ -183,8 +337,8 @@ func (g *Game) aimCamera(f focus) {
 			}
 		}
 	}
-	g.camX += (float64(p.X)*t - g.camX) * 0.06
-	g.camY += (float64(p.Y)*t - g.camY) * 0.06
+	g.camX += (float64(p.X)*t - g.camX) * speed
+	g.camY += (float64(p.Y)*t - g.camY) * speed
 }
 
 func (g *Game) drawCut(dst *ebiten.Image) {
@@ -207,7 +361,12 @@ func (g *Game) drawCut(dst *ebiten.Image) {
 		dx += (rand.Float64()*2 - 1) * k
 		dy += (rand.Float64()*2 - 1) * k
 	}
-	op.GeoM.Translate(math.Round(dx), math.Round(dy))
+	if c.zoom > 1 {
+		op.GeoM.Translate(-sw/2, -sh/2)
+		op.GeoM.Scale(c.zoom, c.zoom)
+		op.GeoM.Translate(sw/2, sh/2)
+	}
+	op.GeoM.Translate(math.Round(dx), math.Round(dy-c.lift))
 	dst.DrawImage(g.cutBuf, op)
 
 	g.drawFilm(dst, sw, sh)
@@ -235,9 +394,13 @@ func (g *Game) drawCut(dst *ebiten.Image) {
 	g.print(dst, sw-g.adv(hint)-g.cellW*2, (topH-g.cellH)/2, hint, hex(0x4a4f68))
 
 	g.drawSubtitle(dst, b, sw, sh, botH)
+	m := c.ask
 	if c.choice != nil && c.last() && c.typed() {
+		m = c.choice
+	}
+	if m != nil {
 		itemH := g.cellH + g.ui*12
-		g.drawMenu(dst, c.choice, sh-botH-float64(len(c.choice.items))*itemH-g.cellH)
+		g.drawMenu(dst, m, sh-botH-float64(len(m.items))*itemH-g.cellH)
 	}
 }
 
@@ -283,7 +446,9 @@ func (g *Game) drawSubtitle(dst *ebiten.Image, b beat, sw, sh, barH float64) {
 	switch b.who {
 	case origName:
 		face = g.art.Orig[(g.tick/20)%2]
-	case run.BossName, "???":
+	case "???":
+		face = g.art.Mirror[art.ViewUp][art.FrameIdle]
+	case run.BossName:
 		face = g.art.Mirror[art.ViewDown][art.FrameIdle]
 	}
 	fullW := 0.0
@@ -307,7 +472,7 @@ func (g *Game) drawSubtitle(dst *ebiten.Image, b beat, sw, sh, barH float64) {
 		g.print(dst, x, y, strings.TrimSpace(l), textCol)
 		y += g.cellH
 	}
-	if c.typed() && !(c.choice != nil && c.last()) && (g.tick/25)%2 == 0 {
+	if c.typed() && len(b.replies) == 0 && !(c.choice != nil && c.last()) && (g.tick/25)%2 == 0 {
 		g.print(dst, x+fullW+g.cellW, y-g.cellH, "▼", col)
 	}
 }
@@ -358,7 +523,7 @@ func (g *Game) drawPic(dst *ebiten.Image, b beat, sw, sh float64) {
 		g.drawSprite(dst, g.art.Monitor, mx, my, big, nil)
 		ps := math.Floor(big * 0.45)
 		shake := 0.0
-		buzz := (g.tick/8)%5 < 2
+		buzz := !b.calm && (g.tick/8)%5 < 2
 		if buzz {
 			shake = float64((g.tick%3)-1) * ps
 			g.print(dst, cx+9*big, desk-11*ps-g.cellH*1.5, "bzz", colMonster)
@@ -391,8 +556,35 @@ func (g *Game) drawPic(dst *ebiten.Image, b beat, sw, sh float64) {
 		g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], cx+4*s, cy-12*s+math.Sin(float64(g.tick)/18)*s, s, nil)
 	case picReflog:
 		g.drawReflog(dst, sw, area)
+	case picVisor:
+		big := math.Max(2, math.Floor(area*0.5/16))
+		shake := 0.0
+		if b.ring && g.cut.at < 70 && (g.tick/8)%5 < 2 {
+			shake = float64(g.tick%3-1) * big * 0.4
+		}
+		g.drawSprite(dst, g.art.Pager, cx-8*big+shake, sh*0.09+g.cellH, big, nil)
+		if hash := shortHash(g.run.Levels[0].Era.Hash); hash != "" {
+			g.printScaled(dst, (sw-g.advScaled(hash, 3))/2, sh*0.09+g.cellH*1.5+16*big, hash, colMonster, 3)
+		}
+	case picBelow:
+		// só ele, a origem apagada e o visor do pager acendendo
+		k := min(1, float64(g.cut.picAt)/160)
+		a := float32(k)
+		g.drawSprite(dst, g.art.Mirror[art.ViewDown][art.FrameIdle], cx-8*s, cy-8*s, s, &[4]float32{0.55 * a, 0.55 * a, 0.6 * a, a})
+		if g.cut.runProgress(picBelow) > 0.5 && (g.tick/30)%2 == 0 {
+			g.box(dst, cx+7*s, cy+3*s, s, s, colMonster, 1)
+		}
 	case picWorld:
 		g.drawWorld(dst, sw, sh)
+		if b.scrawl != "" {
+			// riscado torto no chão, logo abaixo de você
+			k := 2.0
+			x := (sw - g.advScaled(b.scrawl, k)) / 2
+			for i, r := range []rune(b.scrawl) {
+				dy := float64((i*7)%5-2) * g.ui
+				g.printScaled(dst, x+float64(i)*g.cellW*k, sh/2+g.tile()*1.2+dy, string(r), colMonster, k)
+			}
+		}
 	case picBattle:
 		if bt := g.run.Battle(); bt != nil {
 			g.drawBattle(dst, bt)
@@ -417,7 +609,7 @@ func (g *Game) drawPic(dst *ebiten.Image, b beat, sw, sh float64) {
 		g.drawGraph(dst)
 		g.drawSprite(dst, g.art.Hero(), cx-20*s, cy-8*s, s, nil)
 		// o ORIG vai sumindo ao longo das falas dessa imagem e nunca volta
-		p := g.cut.runProgress(picBye)
+		p := min(1, g.cut.runProgress(picBye)*1.35) // na última fala já não tem ninguém ali
 		a := float32(max(0, 1-p))
 		g.drawSprite(dst, g.art.Orig[(g.tick/20)%2], cx+4*s, cy-12*s-p*8*s, s, &[4]float32{a, a, a, a})
 		if a > 0 {
@@ -467,6 +659,7 @@ func (g *Game) drawReflog(dst *ebiten.Image, sw, area float64) {
 		{"", nil},
 		{head + " HEAD@{0}: checkout: moving from main to " + first, colHUD},
 		{glitchText("0000000", g.tick) + " HEAD@{1}: reset --hard " + first + "  (ontem, 03:12)", colMonster},
+		{"        autor: ▓▓▓▓▓▓▓▓", colHUD},
 		{glitchText("0000000", g.tick+3) + " HEAD@{2}: push --force  (ontem, 02:58)", colMonster},
 		{glitchText("0000000", g.tick+5) + " HEAD@{3}: commit: \"só mais um ajuste no passado\"", colMonster},
 		{glitchText("0000000", g.tick+7) + " HEAD@{4}: " + glitchText("commit: conserta tudo de uma vez", g.tick), colHUD},
@@ -531,171 +724,4 @@ func glitchText(s string, tick int) string {
 		}
 	}
 	return string(r)
-}
-
-func (g *Game) introScene() *cutscene {
-	o := origName
-	c := &cutscene{
-		beats: []beat{
-			{pic: picBlack, card: "PRÓLOGO", sub: "plantão"},
-			{pic: picPager, text: "03:12. o pager vibra em cima da mesa.", shake: true},
-			{pic: picPager, text: "SEV-1 · produção fora do ar · repositório " + g.repoName + "."},
-			{pic: picTerminal, text: "o histórico tá corrompido. commits antigos vazando glitch, arquivos mudando sozinhos."},
-			{pic: picTerminal, text: "você é o plantonista. ninguém mais atende."},
-			{pic: picTerminal, text: "e você não lembra de nada da noite passada. nada mesmo."},
-			{pic: picReflog, text: "no reflog, as últimas entradas são de ontem de madrugada."},
-			{pic: picReflog, text: "um force push. um reset pro primeiro commit. e o autor de todas é você."},
-			{pic: picOrig, who: o, text: "ei. acordou, finalmente. você babou no teclado."},
-			{pic: picOrig, who: o, text: "eu sou o ORIG_HEAD. o git me cria pra guardar onde o HEAD tava antes de uma operação perigosa."},
-			{pic: picOrig, who: o, text: "ontem teve uma das grandes. o HEAD se soltou e foi parar lá no primeiro commit."},
-			{pic: picDescent, who: o, text: "a gente vai descer atrás dele. cada commit é um andar, cada arquivo é uma sala."},
-			{pic: picDescent, who: o, text: "pra voltar uma era você precisa do hash dela. fica nos arquivos que mudaram, às vezes trancado num cofre."},
-			{pic: picDescent, who: o, text: "e cuidado com o que você mata lá embaixo. o passado tem memória."},
-			{pic: picOrig, who: o, text: "vamos. antes que o pager toque de novo."},
-		},
-		end: func(choice string) {
-			if choice == "treino" {
-				g.startTutorial()
-			} else {
-				g.newRun()
-			}
-		},
-	}
-	if !g.trained {
-		c.choice = &menu{items: []menuItem{
-			{"treino", "treinar primeiro", "um repo de mentira"},
-			{"descer", "descer agora", ""},
-		}}
-	}
-	return c
-}
-
-// as cenas do meio da partida, cada uma aparece uma vez
-func (g *Game) updateStory() {
-	r := g.run
-	if g.tut != nil || r.Over() || g.cardLeft > 0 || g.flash > 0 {
-		return
-	}
-	o, w := origName, picWorld
-	head := len(r.Levels) - 1
-	if b := r.Battle(); b != nil {
-		if b.Enemy.Boss() {
-			g.bossScenes(b)
-		}
-		return
-	}
-	switch {
-	case r.Paradox > 0 && !r.Merged && r.Era < head:
-		g.interlude("paradoxo",
-			beat{pic: w, text: "por um instante o mundo pisca. lá em cima, no futuro, alguma coisa mudou de lugar.", shake: true},
-			beat{pic: w, who: o, text: "sentiu isso? aquele bug existia. agora nunca existiu."},
-			beat{pic: w, who: o, text: "e tudo que dependia dele vai ter que se ajeitar sozinho. é assim que nasce um glitch."},
-			beat{pic: w, who: o, text: "...igualzinho ao que tem no pager."},
-		)
-	case r.Era == 0 && !r.InReflog():
-		g.interlude("gênese",
-			beat{pic: picBlack, card: "CAPÍTULO FINAL", sub: "gênese"},
-			beat{pic: w, text: "o primeiro commit. silêncio. o chão ainda nem tem rachadura."},
-			beat{pic: w, who: o, text: "a origem tá dentro de " + r.OriginFile + ". tem alguém lá. dá pra sentir."},
-			beat{pic: w, who: o, text: "eu... vou ficar um pouco pra trás dessa vez."},
-		)
-	case r.Era == 1 && head >= 3 && !r.InReflog():
-		g.interlude("perto",
-			beat{pic: w, who: o, text: "o próximo é o primeiro commit."},
-			beat{pic: w, who: o, text: "toda vez que a gente chega aqui eu penso em pedir pra você voltar."},
-			beat{pic: w, text: "ele espera uma resposta que você não sabe dar."},
-			beat{pic: w, who: o, text: "você nunca volta. tudo bem."},
-			beat{pic: w, who: o, text: "só lembra de uma coisa lá embaixo: nem tudo que tá errado precisa ser apagado."},
-		)
-	case head >= 4 && r.Era == head/2 && !r.InReflog():
-		g.interlude("meio",
-			beat{pic: w, text: "o ORIG para de flutuar do seu lado e fica olhando pro fim do corredor."},
-			beat{pic: w, who: o, text: "sabe quanto tempo o git deixa um ORIG_HEAD existir? até a próxima operação. uns segundos, às vezes."},
-			beat{pic: w, who: o, text: "eu tô aqui faz muito mais que isso."},
-			beat{pic: w, who: o, text: "tô cansado de descer aqui."},
-			beat{pic: w, text: "ele volta pro seu lado como se nada tivesse acontecido."},
-		)
-	case r.Era < head && !r.InReflog():
-		g.interlude("pegadas",
-			beat{pic: picBlack, card: "CAPÍTULO I", sub: "o histórico"},
-			beat{pic: w, text: "o chão desse commit tem marcas. pegadas do seu tamanho, indo na mesma direção."},
-			beat{pic: w, who: o, text: "...alguém passou por aqui faz pouco tempo."},
-			beat{pic: w, who: o, text: "deve ser coincidência. vamos."},
-		)
-	}
-}
-
-func (g *Game) bossScenes(b *run.Battle) {
-	o, boss := origName, run.BossName
-	half := []beat{
-		{pic: picBattle, who: boss, text: "sente isso? cada golpe em mim é uma lembrança sua voltando.", shake: true},
-		{pic: picBattle, who: boss, text: "a pressa. o push --force. o reset pro primeiro commit pra 'consertar tudo'."},
-		{pic: picBattle, who: boss, text: "eu matei cada bug que vi no caminho. olha no que deu."},
-	}
-	switch {
-	case b.Phase >= 2:
-		// se um golpe pulou a metade, as falas dela vêm antes
-		var beats []beat
-		if !g.storySeen["boss-metade"] {
-			g.storySeen["boss-metade"] = true
-			beats = half
-		}
-		beats = append(beats,
-			beat{pic: picBattle, who: o, text: "espera!", shake: true},
-			beat{pic: picBattle, who: o, text: "você não precisa dar reset nele. ele é o seu HEAD de ontem, não um bug."},
-			beat{pic: picBattle, who: o, text: "faz git merge. junta as duas histórias numa só."},
-			beat{pic: picBattle, who: boss, text: "...ou me apaga e acaba logo com isso. você sempre escolhe isso."},
-		)
-		g.interlude("boss-merge", beats...)
-	case b.Phase == 1:
-		g.interlude("boss-metade", half...)
-	default:
-		g.interlude("boss",
-			beat{pic: picWorld, focus: focusBoss, text: "no meio da origem, de costas pra você, alguém espera."},
-			beat{pic: picWorld, focus: focusBoss, who: "???", text: "demorou."},
-			beat{pic: picWorld, focus: focusBoss, who: "???", text: "eu já tava ficando com saudade de mim mesmo."},
-			beat{pic: picBlack, card: boss, sub: "você, ontem à noite", boss: true},
-			beat{pic: picBlame, who: boss, text: "ontem eu desci aqui pra consertar tudo. igualzinho você hoje."},
-			beat{pic: picBlame, who: boss, text: "agora você me dá reset, sobe, esquece. e amanhã às 03:12 o pager toca de novo."},
-			beat{pic: picBlame, who: o, text: "não escuta ele! ...ou escuta. eu não sei mais."},
-		)
-	}
-}
-
-func (g *Game) outroScene() *cutscene {
-	o := origName
-	r := g.run
-	beats := []beat{{pic: picAlone, text: "a origem pulsa debaixo dos seus pés."}}
-	switch {
-	case !r.Merged:
-		beats = append(beats,
-			beat{pic: picAlone, text: "git blame: todas as linhas apontam pra você."},
-			beat{pic: picAlone, who: o, text: "...de novo."},
-			beat{pic: picAlone, who: o, text: "é sempre assim. você apaga quem você era, e esquece por quê."},
-			beat{pic: picAlone, who: o, text: "eu guardo onde você tava. você esquece. e a gente começa de novo."},
-			beat{pic: picPager, text: "03:12. o pager vibra em cima da mesa.", shake: true},
-			beat{pic: picPager, text: "você não lembra de nada da noite passada."},
-		)
-	case r.Paradox > 0:
-		beats = append(beats,
-			beat{pic: picMerge, text: "as duas histórias se encontram. e tudo volta de uma vez."},
-			beat{pic: picMerge, text: "a pressa, o force push, cada bug que você matou no caminho. dessa vez também."},
-			beat{pic: picFixed, who: o, text: "você lembra agora. isso já é mais do que em todas as outras vezes."},
-			beat{pic: picFixed, who: o, text: fmt.Sprintf("mas os %d paradoxos continuam lá em cima. o histórico vai ficar com cicatriz.", r.Paradox)},
-			beat{pic: picPager, text: "03:12. o pager vibra.", shake: true},
-			beat{pic: picPager, text: "dessa vez, você sabe exatamente por quê."},
-		)
-	default:
-		beats = append(beats,
-			beat{pic: picMerge, text: "as duas histórias se encontram. e não tem conflito nenhum."},
-			beat{pic: picFixed, who: o, text: "você não matou ninguém lá embaixo. nem ele."},
-			beat{pic: picFixed, who: o, text: "sem paradoxo não tem corrupção. o HEAD pode voltar pro lugar."},
-			beat{pic: picBye, who: o, text: "e ORIG_HEAD só existe enquanto tem besteira pra desfazer."},
-			beat{pic: picBye, who: o, text: "acho que eu posso ir. obrigado por lembrar."},
-			beat{pic: picBye, text: "o pager não toca. pela primeira vez em muito tempo, o histórico fecha limpo."},
-		)
-	}
-	return &cutscene{beats: beats, end: func(string) {
-		g.outroDone, g.overFrames, g.scene = true, 0, scenePlay
-	}}
 }

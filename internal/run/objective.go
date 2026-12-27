@@ -2,6 +2,7 @@ package run
 
 import (
 	"fmt"
+	"path"
 
 	"github.com/nogaretti/detached-head/internal/puzzle"
 	"github.com/nogaretti/detached-head/internal/world"
@@ -10,6 +11,7 @@ import (
 // Objective é o que o jogador tem que fazer agora, pra mostrar no painel.
 type Objective struct {
 	Goal      string
+	Short     string // o mesmo em poucas palavras, pra linha que fica sempre na tela
 	Steps     []string
 	Target    world.Pos
 	HasTarget bool
@@ -17,20 +19,34 @@ type Objective struct {
 }
 
 func (r *Run) Objective() Objective {
+	o := r.objective()
+	if o.Short == "" {
+		o.Short = o.Goal
+	}
+	return o
+}
+
+func (r *Run) objective() Objective {
 	switch {
 	case r.reflog != nil:
 		return Objective{
 			Goal:   "escape do reflog",
+			Short:  "ache o portal",
 			Steps:  []string{"ache o portal", "aqui o tempo não corre: sem viagem"},
 			Target: r.reflogExit, HasTarget: true, Symbol: 'Ω',
 		}
 
+	case r.Returning:
+		return r.climbObjective()
+
 	case r.OriginVisible():
-		step := "pise no cristal da origem"
+		short := "pise no cristal da origem"
+		step := short
 		if r.mirrorAlive() {
-			step = "enfrente HEAD@{1}, que guarda a origem"
+			short, step = "tem alguém parado na origem", "chegue perto"
 		}
 		return Objective{
+			Short:  short,
 			Goal:   "a origem do repositório",
 			Steps:  []string{step},
 			Target: r.Origin, HasTarget: true, Symbol: '◊',
@@ -43,6 +59,7 @@ func (r *Run) Objective() Objective {
 		if door, ok := r.VaultDoor(); ok && r.inside.vaultHash {
 			return Objective{
 				Goal:   "dentro de " + r.inside.file,
+				Short:  "abra o cofre do hash",
 				Steps:  []string{"o hash tá trancado num cofre", "pise na porta do cofre e aperte enter"},
 				Target: door, HasTarget: true, Symbol: '#',
 			}
@@ -50,12 +67,18 @@ func (r *Run) Objective() Objective {
 		if key, ok := r.KeyPos(); ok {
 			return Objective{
 				Goal:   "dentro de " + r.inside.file,
+				Short:  "pegue a moeda do hash",
 				Steps:  []string{"o hash do commit anterior tá aqui! pegue a moeda"},
 				Target: key, HasTarget: true, Symbol: '¤',
 			}
 		}
 		if bug := r.fileBug(); bug != nil {
+			short := "bug: " + bug.Name
+			if r.Era > 0 && r.HasKey() {
+				short += " · ou , pra voltar no tempo"
+			}
 			return Objective{
+				Short:  short,
 				Goal:   "dentro de " + r.inside.file,
 				Steps:  []string{"o bug do arquivo: " + bug.Name},
 				Target: bug.Pos, HasTarget: true, Symbol: bug.Glyph,
@@ -66,6 +89,7 @@ func (r *Run) Objective() Objective {
 		case r.Era > 0 && r.HasKey():
 			return Objective{
 				Goal:  "dentro de " + r.inside.file,
+				Short: "aperte , pra voltar no tempo",
 				Steps: []string{"você tem o hash: aperte , pra voltar no tempo daqui mesmo"},
 			}
 		case r.Era > 0:
@@ -73,6 +97,7 @@ func (r *Run) Objective() Objective {
 		}
 		return Objective{
 			Goal:   "dentro de " + r.inside.file,
+			Short:  "nada aqui: saia do arquivo",
 			Steps:  []string{step},
 			Target: r.inside.level.Stairs, HasTarget: true, Symbol: '<',
 		}
@@ -81,6 +106,7 @@ func (r *Run) Objective() Objective {
 		door, _ := r.OriginDoor()
 		return Objective{
 			Goal:   "você chegou na gênese",
+			Short:  "entre em " + r.OriginFile,
 			Steps:  []string{"a origem tá dentro de " + r.OriginFile, "pise na porta e aperte enter"},
 			Target: door, HasTarget: true, Symbol: '>',
 		}
@@ -89,14 +115,29 @@ func (r *Run) Objective() Objective {
 	if r.HasKey() {
 		return Objective{
 			Goal:  "volte ao primeiro commit",
+			Short: "aperte , pra voltar no tempo",
 			Steps: []string{fmt.Sprintf("você tem o hash. aperte , pra ir pra era %d", r.Era-1)},
 		}
 	}
-	where := fmt.Sprintf("ele tá num dos %d arquivos modificados (placa amarela)", len(r.Changed()))
-	if len(r.Changed()) == 1 {
-		where = "ele tá no arquivo modificado (placa amarela)"
+	if room, ok := r.fileIn(r.Era, r.found[r.Era]); ok {
+		return Objective{
+			Goal:   "ache o hash do commit anterior",
+			Short:  "volte pro hash em " + path.Base(room.Path),
+			Steps:  []string{"ele ficou em " + room.Path},
+			Target: room.Rect.Center(), HasTarget: true, Symbol: '>',
+		}
 	}
-	o := Objective{Goal: "ache o hash do commit anterior", Steps: []string{where}}
+	left := 0
+	for _, f := range r.Changed() {
+		if !r.Checked(f) {
+			left++
+		}
+	}
+	where, files := fmt.Sprintf("ele tá num dos %d arquivos de placa amarela", left), fmt.Sprintf("%d arquivos amarelos", left)
+	if left == 1 {
+		where, files = "ele tá no arquivo de placa amarela", "1 arquivo amarelo"
+	}
+	o := Objective{Goal: "ache o hash do commit anterior", Short: "ache o hash · " + files, Steps: []string{where}}
 	// aponta pro suspeito mais perto ainda não vasculhado e mantém ele até ser vasculhado,
 	// senão com dois suspeitos na mesma distância a bússola fica trocando e o jogador anda em zigue-zague
 	target := r.chasing[r.Era]
@@ -145,20 +186,23 @@ func (r *Run) mirrorAlive() bool {
 	return false
 }
 
+const vaultKeys = "abra o portão · backspace desfaz · r recomeça"
+
 func (r *Run) vaultObjective() Objective {
 	v := r.inside.vault
 	if key, ok := r.KeyPos(); ok && v.Solved {
-		return Objective{Goal: "cofre aberto", Steps: []string{"pegue a moeda do hash"}, Target: key, HasTarget: true, Symbol: '¤'}
+		return Objective{Goal: "cofre aberto", Short: "pegue a moeda do hash", Steps: []string{"pegue a moeda do hash"}, Target: key, HasTarget: true, Symbol: '¤'}
 	}
 	if v.Solved {
 		return Objective{
 			Goal:   "cofre aberto",
+			Short:  "aperte , pra voltar no tempo",
 			Steps:  []string{"aperte , pra voltar no tempo (dá daqui mesmo)", "ou saia pelo alçapão"},
 			Target: v.Exit, HasTarget: true, Symbol: '<',
 		}
 	}
 	if v.Kind == puzzle.Conflict {
-		return Objective{Goal: "cofre: merge conflict", Steps: []string{
+		return Objective{Goal: "cofre: merge conflict", Short: vaultKeys, Steps: []string{
 			"empurre os blocos de conflito até os marcadores",
 			"backspace desfaz · r recomeça",
 		}}
@@ -169,8 +213,8 @@ func (r *Run) vaultObjective() Objective {
 		"backspace desfaz · r recomeça",
 	}
 	if q, ok := v.Hint(r.World.Player); ok && v.NeedsHelp() {
-		return Objective{Goal: "cofre: testes quebrados", Steps: append(steps[:2], "o ORIG marcou um teste pra você"),
+		return Objective{Goal: "cofre: testes quebrados", Short: "o ORIG marcou um teste", Steps: append(steps[:2], "o ORIG marcou um teste pra você"),
 			Target: q, HasTarget: true, Symbol: '?'}
 	}
-	return Objective{Goal: "cofre: testes quebrados", Steps: steps}
+	return Objective{Goal: "cofre: testes quebrados", Short: vaultKeys, Steps: steps}
 }

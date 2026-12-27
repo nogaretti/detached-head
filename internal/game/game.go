@@ -37,9 +37,6 @@ type Game struct {
 	overFrames int // frames desde que o jogo acabou (morte ou final)
 	playFrames int
 
-	hint      hint
-	hintLeft  int
-	hintWhen  func(*Game) bool
 	hintsSeen map[string]bool
 
 	showMap bool
@@ -61,13 +58,17 @@ type Game struct {
 	boxMap     *world.Map
 	wasSolved  bool
 
+	hud        hud
 	battleCur  int
+	battleOf   *run.Battle // a luta de quem o cursor é
+	pops       []pop
 	hitEnemy   int
 	overBattle int // frames desde que a batalha acabou
 	hitPlayer  int
 	shake      int
 	autoWalk   bool
 	autoBrave  bool
+	usedAuto   bool // já descobriu o t, não precisa da dica
 
 	cardEra  int
 	cardLeft int
@@ -76,11 +77,14 @@ type Game struct {
 	outroDone bool
 	tut       *tutorial
 	storySeen map[string]bool
+	origIn    int // frames desde que o ORIG entrou na luta final; 0 é fora
+	loops     int // partidas que terminaram no loop desde que o jogo abriu
 	musicOff  bool
 
 	orig           companion
 	origSX, origSY float64 // onde o ORIG tá na tela
-	talk           *talk
+	talk           *speech
+	quiet          int // frames de silêncio antes da próxima fala
 	talkSeen       map[string]bool
 	pending        []string
 	lastSeen       bantSnap
@@ -148,18 +152,33 @@ func (g *Game) newRun() {
 	g.begin(run.New(g.levels, g.files))
 }
 
+// restart recomeça o que o jogador tava jogando: o treino ou a partida
+func (g *Game) restart() {
+	if g.tut != nil {
+		g.startTutorial()
+		return
+	}
+	g.newRun()
+}
+
 func (g *Game) begin(r *run.Run) {
 	g.run = r
 	g.tut = nil
 	g.flash = flashFrames
 	g.overFrames = 0
 	g.playFrames = 0
-	g.hintLeft = 0
+	g.quiet = 0
 	g.hintsSeen = map[string]bool{}
 	g.cardEra, g.cardLeft = g.run.Era, cardFrames
 	g.pl = mover{at: g.run.World.Player, m: g.run.World.Map}
 	g.parts = nil
+	// nada da partida anterior pode vazar pra essa
+	g.hud, g.pops = hud{}, nil
+	g.battleOf, g.battleCur = nil, 0
+	g.autoWalk, g.autoBrave, g.showMap = false, false, false
+	g.shake, g.hitEnemy, g.hitPlayer, g.overBattle, g.idle = 0, 0, 0, 0, 0
 	g.outroDone = false
+	g.origIn = 0
 	g.storySeen = map[string]bool{}
 	g.talkSeen, g.talk, g.pending, g.started = map[string]bool{}, nil, nil, false
 	g.orig = companion{}
@@ -180,6 +199,9 @@ func (g *Game) Update() error {
 	}
 	if g.flash > 0 {
 		g.flash--
+	}
+	if g.origIn > 0 {
+		g.origIn++
 	}
 	if g.shake > 0 {
 		g.shake--
@@ -223,7 +245,7 @@ func (g *Game) Update() error {
 		case "ajuda":
 			g.helpBack, g.scene = scenePause, sceneHelp
 		case "recomecar":
-			g.newRun()
+			g.restart()
 		case "som":
 			g.sfx.muted = !g.sfx.muted
 			g.pauseMenu.item("som").label = soundLabel(g.sfx.muted)
@@ -269,14 +291,17 @@ func (g *Game) updatePlay() {
 			return
 		}
 	} else {
-		g.updateHints()
 		g.updateStory()
 		if g.scene != scenePlay {
 			return
 		}
+		g.updateSpeech()
+		g.updateHints() // dica fura a fila da conversa
 		g.updateBanter()
 	}
 	g.updateCompanion()
+	g.updateHUD()
+	g.updatePops()
 	if anyKeyPressed() {
 		g.idle = 0
 	} else {
@@ -290,7 +315,7 @@ func (g *Game) updatePlay() {
 		}
 		return
 	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyM) && g.run.Battle() == nil {
+	if inpututil.IsKeyJustPressed(ebiten.KeyM) && g.run.Battle() == nil && !g.run.Over() {
 		g.showMap = true
 		return
 	}
@@ -306,11 +331,7 @@ func (g *Game) updatePlay() {
 			return
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
-			if g.tut != nil {
-				g.startTutorial()
-			} else {
-				g.newRun()
-			}
+			g.restart()
 		}
 		return
 	}
@@ -352,7 +373,7 @@ func (g *Game) updatePlay() {
 			break
 		}
 		// se já tem bug perto quando aperta, é porque o jogador quer ir mesmo assim
-		g.autoWalk, g.autoBrave = true, g.run.Danger()
+		g.autoWalk, g.autoBrave, g.usedAuto = true, g.run.Danger(), true
 	case inpututil.IsKeyJustPressed(ebiten.KeyZ):
 		if g.run.Rest() > 0 {
 			g.queue("descanso")
@@ -379,6 +400,10 @@ func anyKeyPressed() bool {
 }
 
 func (g *Game) travel(dir int) {
+	if g.tut != nil && dir < 0 && g.run.HasKey() && !g.tut.fought {
+		g.run.Note("calma: antes de viajar, enfrente o bug desse arquivo.")
+		return
+	}
 	if g.run.Travel(dir) {
 		g.flash = flashFrames
 	}

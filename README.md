@@ -18,11 +18,11 @@ Ou joga no navegador: **https://nogaretti.github.io/detached-head/**
 vazando glitch. Você é o plantonista, ninguém mais atende, e você não lembra de nada da noite passada.
 
 No reflog, as últimas entradas são de ontem de madrugada: um force push, um reset pro primeiro commit.
-O autor é você.
+O nome do autor não dá pra ler.
 
 Quem aparece pra ajudar é o **ORIG_HEAD**, um fantasminha que o git cria pra guardar onde o HEAD tava
 antes de uma operação perigosa, e que pelo jeito existe faz tempo demais. Ele te guia pelo histórico até
-o primeiro commit, flutuando do seu lado pelo mapa. No caminho ele vai puxando assunto num balão
+o primeiro commit, flutuando do seu lado pelo mapa. No caminho ele vai puxando assunto
 (comenta as mensagens de commit de verdade do repo, reclama do reflog), e quanto mais fundo vocês descem,
 mais pesado fica o que ele deixa escapar. A história maior é contada em cutscenes (com faixa de cinema, legenda e
 cartão de capítulo), algumas delas acontecendo no próprio mapa.
@@ -80,11 +80,14 @@ Esbarrar num bug abre a batalha por turnos. A intenção dele aparece antes da s
 | ação | foco | |
 |---|---|---|
 | depurar | - | ataque normal |
-| git blame | 2 | acha a fraqueza, o próximo golpe é crítico |
-| git revert | 2 | desfaz o último dano que você levou |
+| git blame | +1 | dá foco, e o próximo depurar é crítico |
+| git revert | 1 | desfaz o que o bug fizer nesse turno. se era um golpe especial, devolve 2 de foco |
 | --force | 1 | dano enorme, mas te machuca |
-| git stash | 3 | guarda o bug e sai da luta sem matar |
+| git stash | 3 | guarda o bug sem matar, só com ele na metade da vida ou menos |
 | git merge | - | só no boss, quando ele tá fraco |
+
+O foco é da luta: toda luta começa com 2, e ele não volta andando no mapa. No passado, o depurar deixa
+o bug por um fio antes de matar, pra você escolher entre apagar e guardar. O `--force` não pergunta.
 
 Cada bug mostra uma linha de código de verdade da função onde ele mora. Quanto mais antiga a era,
 mais teimoso o bug (bug legado é mais difícil de matar, todo mundo sabe).
@@ -96,12 +99,19 @@ Corrigir (matar) um bug no passado faz ele sumir daquela era em diante, mas cria
 Cada paradoxo vira um glitch `Ж` nas eras do futuro, e o chão dessas eras começa a corromper.
 O `git stash` é o jeito de passar sem mudar a história, mas não dá experiência.
 
+## A subida
+
+Achar a origem não é o fim: o HEAD ainda tá solto, e você sobe de volta com `.`, era por era. Cada bug que você
+apagou do passado deixou um **buraco** uma era acima, e a era só libera a subida com o buraco fechado. Quem poupou
+todo mundo sobe direto. Os bugs guardados vêm junto: na subida o `git stash` vira `stash pop`, que solta um deles
+pra lutar do seu lado. Se você cair, o ORIG te puxa pro começo da era em vez de perder a partida.
+
 ## Controles
 
 | tecla | ação |
 |---|---|
 | setas / wasd / hjkl | andar (yubn nas diagonais) |
-| esbarrar num bug | batalha (no menu: setas + enter, ou 1-5) |
+| esbarrar num bug | batalha (no menu: setas + enter, ou os números) |
 | enter | entrar / sair do arquivo pela escada |
 | t | anda sozinho até o objetivo (para se aparecer bug) |
 | z | descansa até curar |
@@ -186,6 +196,7 @@ internal/
   tutorial/  o repo de mentira do treino
   dungeon/   gera as masmorras e o reflog
   world/     mapa e movimento
+  grid/      navegação dos menus em tabela
   run/       estado da partida: viagem no tempo, combate, paradoxos
   game/      janela, input e desenho
 ```

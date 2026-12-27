@@ -29,6 +29,7 @@ type Monster struct {
 	Pos     world.Pos
 	Glitch  bool
 	Warning bool
+	Hole    bool   // buraco de um paradoxo, segura a era na subida
 	Where   string // função/seção onde ele mora
 	Snippet string // uma linha de código dessa função
 }
@@ -48,7 +49,8 @@ func hasBug(f dungeon.Room) bool {
 // age é quantas eras pra trás do HEAD o bug tá: bug legado é mais teimoso
 func newBug(f dungeon.Room, age int) *Monster {
 	name := path.Base(f.Path)
-	hp := min(4+f.Lines/30, 22) + 2*age
+	// aguenta uns três golpes, senão não dá tempo de enfraquecer pro stash
+	hp := min(12+f.Lines/35, 24) + 2*age
 	return &Monster{
 		ID:    f.Path,
 		Name:  name,
@@ -61,7 +63,7 @@ func newBug(f dungeon.Room, age int) *Monster {
 }
 
 func newWarning(file string, sec dungeon.Room, age int) *Monster {
-	hp := min(3+sec.Lines/20, 10) + age
+	hp := min(7+sec.Lines/20, 12) + age
 	return &Monster{
 		ID:      "warn:" + file + "#" + sec.Label,
 		Name:    "warning em " + sec.Label,
@@ -95,6 +97,8 @@ func (r *Run) Monsters() []*Monster {
 	switch {
 	case r.reflog != nil || r.inVault:
 		return nil
+	case r.Returning && r.inside != nil:
+		return nil // na subida os bugs se escondem: ninguém mais precisa morrer
 	case r.inside != nil:
 		return r.inside.monsters
 	}
@@ -113,6 +117,9 @@ func (r *Run) monsterAt(p world.Pos) *Monster {
 // ensureEra põe os glitches dos paradoxos novos no mapa da era.
 // Os bugs de arquivo moram dentro dos arquivos (ver populate).
 func (r *Run) ensureEra(e int) {
+	if r.Returning {
+		return
+	}
 	lvl := &r.Levels[e]
 	need := 0
 	for _, at := range r.paradoxes {
@@ -164,14 +171,18 @@ func (r *Run) kill(m *Monster) {
 	}
 
 	switch {
+	case m.Hole:
+		r.closeHole(m)
+		return
 	case m.Glitch:
-		r.say("o paradoxo se desfez.")
+		r.say("o glitch se desfez, mas o paradoxo continua lá embaixo.")
 		return
 	case m.Warning:
 		r.say("%s resolvido.", m.Name)
 		return
 	case m.ID == mirrorID:
 		r.Paradox++
+		r.addScar(m)
 		r.say("HEAD@{1} se desfez. apagar a si mesmo também é um paradoxo.")
 		return
 	}
@@ -197,6 +208,7 @@ func (r *Run) kill(m *Monster) {
 	}
 	r.Paradox++
 	r.paradoxes = append(r.paradoxes, r.Era)
+	r.addScar(m)
 	r.say("PARADOXO: %s nunca teve esse bug. o futuro mudou.", m.Name)
 }
 
@@ -212,6 +224,8 @@ func (r *Run) enemyTurn() {
 		case dist == 1:
 			r.startBattle(m)
 			return
+		case m.Boss():
+			// ele não vem atrás: segura a origem e espera
 		default:
 			r.step(m, sign(dx), sign(dy))
 		}
@@ -230,6 +244,9 @@ func (r *Run) step(m *Monster, sx, sy int) {
 		}
 	}
 }
+
+// BugParadoxes são só os paradoxos de bug, sem contar o de apagar o boss.
+func (r *Run) BugParadoxes() int { return len(r.paradoxes) }
 
 // Corruption é quantos paradoxos do passado afetam a era atual.
 func (r *Run) Corruption() int {

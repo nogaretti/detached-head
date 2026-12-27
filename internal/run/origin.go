@@ -11,6 +11,7 @@ const (
 	mirrorID  = "origem"
 	// BossName é como o reflexo se apresenta: a posição do HEAD um passo antes no reflog
 	BossName   = "HEAD@{1}"
+	halfBelow  = 60 // % abaixo do qual ele começa a lembrar em voz alta; longe do merge pra uma cena não grudar na outra
 	mergeBelow = 40 // % de vida do boss abaixo do qual aparece o git merge
 )
 
@@ -45,9 +46,13 @@ func (r *Run) OriginDoor() (world.Pos, bool) {
 }
 
 func (r *Run) checkOrigin() {
-	if !r.OriginVisible() || r.World.Player != r.Origin {
+	if r.Returning || !r.OriginVisible() || r.World.Player != r.Origin || r.mirrorAlive() {
 		return
 	}
-	r.Won = true
-	r.say("git blame aponta pra você.")
+	if len(r.Levels) == 1 { // repo de um commit só: não tem pra onde subir
+		r.Won = true
+		r.say("git blame aponta pra você.")
+		return
+	}
+	r.startClimb()
 }

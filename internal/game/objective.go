@@ -51,36 +51,10 @@ func (g *Game) targetSprite(sym rune) *ebiten.Image {
 		return g.art.StairsUp
 	case '#':
 		return g.art.VaultDoor
+	case 'Ж':
+		return g.art.Glitch
 	case '?':
 		return g.art.Orig[0]
 	}
 	return g.art.Bug(g.run.File(), false, false)
-}
-
-func (g *Game) drawObjective(dst *ebiten.Image) {
-	o := g.run.Objective()
-	lines := []textLine{{strings.ToUpper(o.Goal), colOrigin}}
-	for _, s := range o.Steps {
-		lines = append(lines, textLine{"· " + s, colHUDAccent})
-	}
-	if o.HasTarget {
-		p := g.run.World.Player
-		lines = append(lines, textLine{"   " + compass(o.Target.X-p.X, o.Target.Y-p.Y), colPortal})
-	}
-
-	pad := g.cellW
-	w := 0.0
-	for _, l := range lines {
-		w = max(w, g.adv(l.s))
-	}
-	x, y := pad, g.cellH*0.5
-	h := float64(len(lines))*g.cellH + g.ui*6
-	g.panel(dst, x-pad/2, y-g.ui*3, w+pad*1.5, h, colOrigin)
-	for i, l := range lines {
-		g.print(dst, x, y, l.s, l.c)
-		if o.HasTarget && i == len(lines)-1 {
-			g.iconBig(dst, g.targetSprite(o.Symbol), x, y)
-		}
-		y += g.cellH
-	}
 }
