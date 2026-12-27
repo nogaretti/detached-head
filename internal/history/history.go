@@ -22,7 +22,11 @@ type Repo struct {
 }
 
 func Open(path string) (*Repo, error) {
-	repo, err := git.PlainOpenWithOptions(path, &git.PlainOpenOptions{DetectDotGit: true})
+	// EnableDotGitCommonDir é o que faz git worktree funcionar
+	repo, err := git.PlainOpenWithOptions(path, &git.PlainOpenOptions{DetectDotGit: true, EnableDotGitCommonDir: true})
+	if errors.Is(err, git.ErrRepositoryNotExists) {
+		repo, err = git.PlainOpen(path) // repo bare não tem .git pra procurar
+	}
 	if err != nil {
 		return nil, fmt.Errorf("abrindo repo: %w", err)
 	}
@@ -104,7 +108,9 @@ func firstParentHistory(repo *git.Repository) ([]*object.Commit, error) {
 		if c.NumParents() == 0 {
 			break
 		}
-		if c, err = c.Parent(0); err != nil {
+		if c, err = c.Parent(0); errors.Is(err, plumbing.ErrObjectNotFound) {
+			break // clone raso (--depth): o passado acaba no commit mais velho que veio
+		} else if err != nil {
 			return nil, err
 		}
 	}

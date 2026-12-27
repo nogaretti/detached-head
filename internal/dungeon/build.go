@@ -46,6 +46,19 @@ func (l *Level) RoomAt(p world.Pos) *Room {
 	return nil
 }
 
+// Playable tira as eras do começo que não têm nenhum arquivo jogável (commit inicial vazio
+// ou só com imagem): sem arquivo não tem onde pôr a origem e a partida não teria fim.
+func Playable(eras []history.Era) []history.Era {
+	for i, e := range eras {
+		for _, f := range e.Files {
+			if !Ignored(f.Path) {
+				return eras[i:]
+			}
+		}
+	}
+	return nil
+}
+
 // Build gera um Level por era. Todos usam as mesmas coordenadas.
 func Build(eras []history.Era) []Level {
 	var all []string
