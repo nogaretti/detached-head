@@ -31,6 +31,7 @@ func (g *Game) drawPlay(screen *ebiten.Image) {
 		return
 	}
 	if !g.run.Over() && g.run.Battle() == nil {
+		g.drawTalk(screen)
 		g.drawCard(screen)
 		g.drawObjective(screen)
 		g.drawStairsPrompt(screen, rows)

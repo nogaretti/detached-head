@@ -281,6 +281,7 @@ func (g *Game) drawWorld(dst *ebiten.Image, sw, sh float64) {
 		}
 		g.drawSpriteFlip(dst, g.art.Player[g.pl.view][g.pl.frame()], px, py+lift, g.zoom, nil, g.pl.flip)
 	}
+	g.drawCompanion(dst, ox, oy)
 	g.drawParticles(dst, ox, oy)
 }
 

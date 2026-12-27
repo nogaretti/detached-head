@@ -76,8 +76,17 @@ type Game struct {
 	outroDone bool
 	tut       *tutorial
 	storySeen map[string]bool
-	cutBuf    *ebiten.Image
-	trained   bool // já fez o treino nessa sessão
+
+	orig           companion
+	origSX, origSY float64 // onde o ORIG tá na tela
+	talk           *talk
+	talkSeen       map[string]bool
+	pending        []string
+	lastSeen       bantSnap
+	started        bool
+	idle           int // frames sem apertar nada
+	cutBuf         *ebiten.Image
+	trained        bool // já fez o treino nessa sessão
 
 	sfx *sounds
 
@@ -146,6 +155,8 @@ func (g *Game) begin(r *run.Run) {
 	g.parts = nil
 	g.outroDone = false
 	g.storySeen = map[string]bool{}
+	g.talkSeen, g.talk, g.pending, g.started = map[string]bool{}, nil, nil, false
+	g.orig = companion{}
 	g.scene = scenePlay
 }
 
@@ -241,6 +252,13 @@ func (g *Game) updatePlay() {
 		if g.scene != scenePlay {
 			return
 		}
+		g.updateBanter()
+	}
+	g.updateCompanion()
+	if anyKeyPressed() {
+		g.idle = 0
+	} else {
+		g.idle++
 	}
 	g.updateCard()
 
@@ -314,7 +332,9 @@ func (g *Game) updatePlay() {
 		// se já tem bug perto quando aperta, é porque o jogador quer ir mesmo assim
 		g.autoWalk, g.autoBrave = true, g.run.Danger()
 	case inpututil.IsKeyJustPressed(ebiten.KeyZ):
-		g.run.Rest()
+		if g.run.Rest() > 0 {
+			g.queue("descanso")
+		}
 	case pressed(ebiten.KeySpace):
 		g.run.Wait()
 	case inpututil.IsKeyJustPressed(ebiten.KeyComma):
