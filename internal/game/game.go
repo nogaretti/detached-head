@@ -75,6 +75,8 @@ type Game struct {
 	cut       *cutscene
 	outroDone bool
 	tut       *tutorial
+	storySeen map[string]bool
+	cutBuf    *ebiten.Image
 	trained   bool // já fez o treino nessa sessão
 
 	sfx *sounds
@@ -138,6 +140,7 @@ func (g *Game) begin(r *run.Run) {
 	g.pl = mover{at: g.run.World.Player, m: g.run.World.Map}
 	g.parts = nil
 	g.outroDone = false
+	g.storySeen = map[string]bool{}
 	g.scene = scenePlay
 }
 
@@ -229,6 +232,10 @@ func (g *Game) updatePlay() {
 		}
 	} else {
 		g.updateHints()
+		g.updateStory()
+		if g.scene != scenePlay {
+			return
+		}
 	}
 	g.updateCard()
 
