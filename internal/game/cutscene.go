@@ -545,7 +545,7 @@ func (g *Game) introScene() *cutscene {
 			{pic: picTerminal, text: "e você não lembra de nada da noite passada. nada mesmo."},
 			{pic: picReflog, text: "no reflog, as últimas entradas são de ontem de madrugada."},
 			{pic: picReflog, text: "um force push. um reset pro primeiro commit. e o autor de todas é você."},
-			{pic: picOrig, who: o, text: "ei. acordou, finalmente."},
+			{pic: picOrig, who: o, text: "ei. acordou, finalmente. você babou no teclado."},
 			{pic: picOrig, who: o, text: "eu sou o ORIG_HEAD. o git me cria pra guardar onde o HEAD tava antes de uma operação perigosa."},
 			{pic: picOrig, who: o, text: "ontem teve uma das grandes. o HEAD se soltou e foi parar lá no primeiro commit."},
 			{pic: picDescent, who: o, text: "a gente vai descer atrás dele. cada commit é um andar, cada arquivo é uma sala."},
@@ -601,17 +601,19 @@ func (g *Game) updateStory() {
 		)
 	case r.Era == 1 && head >= 3 && !r.InReflog():
 		g.interlude("perto",
-			beat{pic: w, who: o, text: "o próximo commit é o primeiro. o começo de tudo."},
-			beat{pic: w, who: o, text: "o que quer que tenha soltado o HEAD tá lá, esperando."},
-			beat{pic: w, who: o, text: "seja o que for, lembra de uma coisa: nem tudo que tá errado precisa ser apagado."},
+			beat{pic: w, who: o, text: "o próximo é o primeiro commit."},
+			beat{pic: w, who: o, text: "toda vez que a gente chega aqui eu penso em pedir pra você voltar."},
+			beat{pic: w, text: "ele espera uma resposta que você não sabe dar."},
+			beat{pic: w, who: o, text: "você nunca volta. tudo bem."},
+			beat{pic: w, who: o, text: "só lembra de uma coisa lá embaixo: nem tudo que tá errado precisa ser apagado."},
 		)
 	case head >= 4 && r.Era == head/2 && !r.InReflog():
 		g.interlude("meio",
-			beat{pic: w, who: o, text: "posso te contar uma coisa?"},
-			beat{pic: w, who: o, text: "ORIG_HEAD é temporário. o git me apaga assim que a operação perigosa termina."},
-			beat{pic: w, who: o, text: "eu existo faz muito tempo. muito. ninguém nunca termina essa operação."},
-			beat{pic: w, who: o, text: fmt.Sprintf("você já desceu aqui antes. %d vezes, pelas minhas contas.", 40+int(r.Levels[0].Era.When.Unix()%60))},
-			beat{pic: w, who: o, text: "...esquece. eu falo demais quando o histórico fica fino assim."},
+			beat{pic: w, text: "o ORIG para de flutuar do seu lado e fica olhando pro fim do corredor."},
+			beat{pic: w, who: o, text: "sabe quanto tempo o git deixa um ORIG_HEAD existir? até a próxima operação. uns segundos, às vezes."},
+			beat{pic: w, who: o, text: "eu tô aqui faz muito mais que isso."},
+			beat{pic: w, who: o, text: "tô cansado de descer aqui."},
+			beat{pic: w, text: "ele volta pro seu lado como se nada tivesse acontecido."},
 		)
 	case r.Era < head && !r.InReflog():
 		g.interlude("pegadas",
