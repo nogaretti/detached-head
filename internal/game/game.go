@@ -120,8 +120,9 @@ func (g *Game) setScale(w, h float64) {
 	}
 	g.scaleW, g.scaleH = w, h
 	k := min(w/640, h/400)
-	// fonte pixelada só fica nítida em escala inteira
-	g.ui = max(1, math.Round(k*0.9))
+	// fonte pixelada só fica nítida em escala inteira: a maior que ainda deixa
+	// umas 18 linhas de altura e 100 letras de largura
+	g.ui = max(1, math.Floor(min(h/290, w/640)))
 	g.face = text.NewGoXFace(bitmapfont.Face)
 	g.cellW = 6 * g.ui
 	g.cellH = 16 * g.ui
