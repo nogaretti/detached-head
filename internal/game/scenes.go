@@ -6,6 +6,8 @@ import (
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/nogaretti/detached-head/internal/art"
 )
 
 type scene int
@@ -61,13 +63,23 @@ func (g *Game) drawTitle(dst *ebiten.Image) {
 	sh := float64(dst.Bounds().Dy())
 	sw := float64(dst.Bounds().Dx())
 
-	block := math.Floor(sw / 52)
-	y := sh * 0.12
+	// mede tudo que vem embaixo do logo e dá pro logo só o que sobra da altura
+	itemH := g.cellH + g.ui*12
+	tagH := g.cellH * 2
+	cardH := g.cellH*3 + g.ui*6
+	menuH := float64(len(g.titleMenu.items)) * itemH
+	footH := g.cellH * 3
+	logoBlocks := float64(art.LogoHeight)*2.4 + 2
+	avail := sh - tagH - cardH - menuH - footH - g.cellH*2
+	block := max(2, math.Floor(min(sw/52, avail/logoBlocks)))
+	total := block*logoBlocks + tagH + cardH + menuH
+	y := max(g.cellH, (sh-footH-total)/2)
+
 	y += g.drawLogo(dst, "DETACHED", y, block) + block*2
-	y += g.drawLogo(dst, "HEAD", y, block*1.4) + g.cellH*1.5
+	y += g.drawLogo(dst, "HEAD", y, math.Floor(block*1.4)) + g.cellH*0.8
 
 	g.centered(dst, y, "um roguelike dentro do histórico do git", colHUDAccent)
-	y += g.cellH * 2.2
+	y += tagH
 
 	// cartão do repo
 	first, last := g.levels[0].Era, g.levels[len(g.levels)-1].Era
@@ -79,10 +91,10 @@ func (g *Game) drawTitle(dst *ebiten.Image) {
 	g.panel(dst, (sw-cw)/2, y-g.ui*3, cw, g.cellH*2+g.ui*8, colLabel)
 	g.centered(dst, y+g.ui, "repo: "+g.repoName, colLabel)
 	g.centered(dst, y+g.ui+g.cellH, info, colHUD)
-	y += g.cellH*3 + g.ui*6
+	y += cardH
 
 	g.drawMenu(dst, &g.titleMenu, y)
-	g.drawKeysHint(dst, sh-g.cellH*2, [][2]string{{"↑↓", "escolher"}, {"ENTER", "confirmar"}})
+	g.drawKeysHint(dst, sh-g.cellH*1.8, [][2]string{{"↑↓", "escolher"}, {"ENTER", "confirmar"}})
 }
 
 // linha de teclas desenhadas no rodapé
