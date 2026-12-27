@@ -1,11 +1,18 @@
 package run
 
-import "github.com/nogaretti/detached-head/internal/world"
+import (
+	"fmt"
+
+	"github.com/nogaretti/detached-head/internal/world"
+)
 
 const (
-	maxRest   = 600
-	hotfixHP  = 12
-	hotfixPct = 35 // chance de ter um hotfix dentro de um arquivo
+	startCoffee = 2
+	maxCoffee   = 3
+	restTurns   = 10
+	strayDist   = 4
+	hotfixHP    = 12
+	hotfixPct   = 35 // chance de ter um hotfix dentro de um arquivo
 )
 
 var dirs8 = []world.Pos{world.Up, world.Down, world.Left, world.Right, {X: 1, Y: 1}, {X: -1, Y: 1}, {X: 1, Y: -1}, {X: -1, Y: -1}}
@@ -91,18 +98,104 @@ func (r *Run) AutoStep(brave bool) bool {
 	return true
 }
 
-// Rest espera até curar ou aparecer perigo. Devolve quantos turnos passaram.
-func (r *Run) Rest() int {
-	n := 0
-	for ; n < maxRest && r.HP < r.MaxHP() && !r.Danger() && !r.busy(); n++ {
-		r.Wait()
-	}
-	if n > 0 {
-		r.say("você descansou %d turnos (♥ %d/%d).", n, r.HP, r.MaxHP())
-	} else if r.Danger() {
+// Rest toma um café: cura metade da vida na hora, mas as canecas são contadas (uma a mais por era nova).
+// Sem café dá pra cochilar, que cura menos e atrai um glitch. Devolve false se não descansou.
+func (r *Run) Rest() bool {
+	switch {
+	case r.busy():
+		return false
+	case r.HP >= r.MaxHP():
+		r.say("você tá inteiro. guarda o café.")
+		return false
+	case r.Danger():
 		r.say("não dá pra descansar com bug por perto.")
+		return false
+	case r.Coffee > 0:
+		r.Coffee--
+		heal := r.heal(r.MaxHP() / 2)
+		r.say("café: +%d de vida. %s.", heal, r.coffeeLeft())
+	case r.Returning:
+		r.say("sem café. se você cair aqui, o ORIG te puxa.")
+		return false
+	case r.reflog != nil || r.inVault:
+		r.say("sem café, e aqui não dá pra cochilar.")
+		return false
+	default:
+		heal := r.heal(r.MaxHP() / 4)
+		if r.spawnStray() {
+			r.say("você cochilou sem café: +%d de vida. e um glitch sentiu.", heal)
+		} else {
+			r.say("você cochilou: +%d de vida.", heal)
+		}
 	}
+	r.World.Turn += restTurns
+	return true
+}
+
+func (r *Run) heal(n int) int {
+	n = min(n, r.MaxHP()-r.HP)
+	r.HP += n
 	return n
+}
+
+func (r *Run) coffeeLeft() string {
+	switch r.Coffee {
+	case 0:
+		return "foi o último"
+	case 1:
+		return "sobrou 1"
+	}
+	return fmt.Sprintf("sobraram %d", r.Coffee)
+}
+
+// chegar numa era pela primeira vez rende um café
+func (r *Run) brew() {
+	if r.Returning || r.Era >= r.deepest {
+		return
+	}
+	r.deepest = r.Era
+	r.Coffee = min(maxCoffee, r.Coffee+1)
+}
+
+// spawnStray põe um glitch perto, já acordado
+func (r *Run) spawnStray() bool {
+	p, ok := r.strayFloor()
+	if !ok {
+		return false
+	}
+	r.strays++
+	hp := glitchHP + len(r.Levels) - 1 - r.Era
+	m := &Monster{ID: fmt.Sprintf("cochilo#%d", r.strays), Name: "glitch do cochilo", Glyph: 'Ж',
+		HP: hp, MaxHP: hp, Atk: glitchAtk, Pos: p, Glitch: true, Stray: true}
+	if r.inside != nil {
+		r.inside.monsters = append(r.inside.monsters, m)
+	} else {
+		r.monsters[r.Era] = append(r.monsters[r.Era], m)
+	}
+	return true
+}
+
+// o chão andável mais longe que ainda deixa ele te ver
+func (r *Run) strayFloor() (world.Pos, bool) {
+	from := r.World.Player
+	dist := map[world.Pos]int{from: 0}
+	best, found := from, false
+	for queue := []world.Pos{from}; len(queue) > 0; queue = queue[1:] {
+		p := queue[0]
+		if dist[p] >= strayDist {
+			break
+		}
+		for _, d := range dirs8 {
+			q := p.Add(d)
+			if _, seen := dist[q]; seen || r.World.Map.At(q) != world.Floor || r.monsterAt(q) != nil {
+				continue
+			}
+			dist[q] = dist[p] + 1
+			queue = append(queue, q)
+			best, found = q, true
+		}
+	}
+	return best, found
 }
 
 // Hotfixes são os itens de cura do lugar atual.
@@ -120,9 +213,7 @@ func (r *Run) pickHotfix() {
 	for i, h := range r.inside.hotfixes {
 		if h == r.World.Player {
 			r.inside.hotfixes = append(r.inside.hotfixes[:i], r.inside.hotfixes[i+1:]...)
-			heal := min(hotfixHP, r.MaxHP()-r.HP)
-			r.HP += heal
-			r.say("hotfix aplicado: +%d de vida.", heal)
+			r.say("hotfix aplicado: +%d de vida.", r.heal(hotfixHP))
 			return
 		}
 	}

@@ -115,6 +115,12 @@ Corrigir (matar) um bug no passado faz ele sumir daquela era em diante, mas cria
 Cada paradoxo vira um glitch `Ж` nas eras do futuro, e o chão dessas eras começa a corromper.
 O `git stash` é o jeito de passar sem mudar a história, mas não dá experiência.
 
+## Café
+
+Descansar custa. `z` toma um café e cura metade da vida, mas você começa com 2 canecas, guarda no máximo 3, e só
+ganha outra chegando numa era nova. Sem café dá pra cochilar: cura um quarto, e um glitch te acha dormindo.
+Andando a vida volta sozinha só até a metade.
+
 ## A subida
 
 Achar a origem não é o fim: o HEAD ainda tá solto, e você sobe de volta com `.`, era por era. Cada bug que você
@@ -130,7 +136,7 @@ pra lutar do seu lado. Se você cair, o ORIG te puxa pro começo da era em vez d
 | esbarrar num bug | batalha (no menu: setas + enter, ou os números) |
 | enter | entrar / sair do arquivo pela escada |
 | t | anda sozinho até o objetivo (para se aparecer bug) |
-| z | descansa até curar |
+| z | toma um café: cura metade da vida |
 | espaço | esperar um turno |
 | `,` `.` | passado / futuro |
 | backspace / r | desfaz / recomeça o puzzle do cofre |

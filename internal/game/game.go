@@ -376,7 +376,7 @@ func (g *Game) updatePlay() {
 		// se já tem bug perto quando aperta, é porque o jogador quer ir mesmo assim
 		g.autoWalk, g.autoBrave, g.usedAuto = true, g.run.Danger(), true
 	case inpututil.IsKeyJustPressed(ebiten.KeyZ):
-		if g.run.Rest() > 0 {
+		if g.run.Rest() {
 			g.queue("descanso")
 		}
 	case pressed(ebiten.KeySpace):

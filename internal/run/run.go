@@ -30,6 +30,7 @@ type Run struct {
 	Paradox   int
 	Kills     int
 	Stashes   int
+	Coffee    int // canecas pra descansar
 	Log       []string
 	Said      int  // quantas mensagens já saíram, contando as que o Log esqueceu
 	Tutorial  bool // treino: sem warnings, cofre mais fácil e o passado sem monstro
@@ -53,6 +54,8 @@ type Run struct {
 
 	battle *Battle
 
+	deepest int      // a era mais antiga onde já chegou
+	strays  int      // glitches que os cochilos atraíram
 	scars   []scar   // quem o jogador apagou do passado, e onde
 	stashed []string // quem ele guardou
 
@@ -87,6 +90,8 @@ func New(levels []dungeon.Level, src Source) *Run {
 		World:    &world.World{Map: l.Map, Player: l.Start},
 		HP:       ranks[0].HP,
 		Foco:     startFoco,
+		Coffee:   startCoffee,
+		deepest:  era,
 		monsters: map[int][]*Monster{},
 		killedAt: map[string]int{},
 		glitches: map[int]int{},
@@ -209,6 +214,7 @@ func (r *Run) Travel(dir int) bool {
 	}
 
 	r.Era = target
+	r.brew()
 	r.ensureEra(target)
 	lvl := &r.Levels[target]
 	short := lvl.Era.Hash
@@ -319,9 +325,9 @@ func (r *Run) afterTurn() {
 	r.tick()
 }
 
-// regenera vida com o passar dos turnos
+// andando a vida volta devagar, mas só até a metade: o resto é café, hotfix ou promoção
 func (r *Run) tick() {
-	if r.World.Turn%regenEvery == 0 && r.HP < r.MaxHP() {
+	if r.World.Turn%regenEvery == 0 && r.HP*2 < r.MaxHP() {
 		r.HP++
 	}
 }

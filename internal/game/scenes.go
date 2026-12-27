@@ -166,7 +166,7 @@ var helpText = []textLine{
 	{"", nil},
 	{"CONTROLES", colOrigin},
 	{"hjkl/setas/wasd andar · yubn diagonais · esbarrar luta", colHUD},
-	{"t anda sozinho até o objetivo · z descansa · - e = mudam o zoom", colHUD},
+	{"t anda sozinho até o objetivo · z toma um café (cura) · - e = mudam o zoom", colHUD},
 	{"enter usa escada · espaço espera · m mapa · esc pausa", colHUD},
 }
 

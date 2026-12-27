@@ -92,6 +92,8 @@ func (r *Run) startBattle(m *Monster) {
 		r.battle.say("HEAD@{1}, você de ontem à noite, bloqueia a origem.")
 	case m.Hole:
 		r.battle.say("o %s ainda tá aberto.", m.Name)
+	case m.Stray:
+		r.battle.say("um glitch te achou dormindo.")
 	case m.Glitch:
 		r.battle.say("um glitch do tempo te encontrou.")
 	case m.Where != "" && !m.Warning:
@@ -297,6 +299,8 @@ func (r *Run) Act(a Action) {
 
 func blameLine(m *Monster) string {
 	switch {
+	case m.Stray:
+		return "esse veio atrás do seu ronco"
 	case m.Glitch:
 		return "esse glitch nasceu de um paradoxo seu"
 	case m.Warning:
@@ -376,6 +380,9 @@ func (r *Run) win(m *Monster) {
 	if r.Trait() == TraitGiant {
 		xp = m.MaxHP
 	}
+	if m.Stray {
+		xp = 0 // senão cochilar virava jeito de subir de nível
+	}
 	r.gainXP(xp)
 	b.Done = true
 	switch {
@@ -383,6 +390,8 @@ func (r *Run) win(m *Monster) {
 		b.Result = fmt.Sprintf("git commit: o %s fechou.", m.Name)
 	case m.ID == mirrorID:
 		b.Result = "git reset --hard: HEAD@{1} se desfez. a origem tá livre."
+	case m.Stray:
+		b.Result = m.Name + " se desfez. nada de xp por isso."
 	case paradox:
 		b.Result = fmt.Sprintf("%s corrigido. PARADOXO: o futuro mudou.", m.Name)
 	default:

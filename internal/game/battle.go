@@ -133,6 +133,8 @@ func enemyTitle(r *run.Run, m *run.Monster) string {
 	switch {
 	case m.Hole:
 		return "GLITCH · " + m.Name
+	case m.Stray:
+		return "GLITCH do cochilo"
 	case m.Glitch:
 		return "GLITCH de paradoxo"
 	case m.Warning:

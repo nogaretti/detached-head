@@ -34,7 +34,7 @@ var hints = []struct {
 
 	{hint{"auto", []string{
 		"dica: aperte t pra andar sozinho até o objetivo (para se aparecer bug).",
-		"e z pra descansar até curar.",
+		"e z pra tomar um café: cura metade da vida. cada era nova rende mais um.",
 	}}, func(g *Game) bool { return g.run.World.Turn >= 15 && !g.usedAuto }},
 
 	{hint{"hotfix", []string{
@@ -85,8 +85,8 @@ var hints = []struct {
 	}}, func(g *Game) bool { return g.run.Paradox > 0 && g.run.Era > 0 }},
 
 	{hint{"vida", []string{
-		"vida baixa. se afaste dos bugs e aperte z pra descansar,",
-		"ou procure um hotfix + dentro dos arquivos.",
+		"vida baixa. se afaste dos bugs e aperte z pra tomar um café.",
+		"sem café você até cochila, mas um glitch te acha dormindo.",
 	}}, func(g *Game) bool { return g.run.HP <= 10 }},
 }
 

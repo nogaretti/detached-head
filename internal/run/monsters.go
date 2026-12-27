@@ -29,6 +29,7 @@ type Monster struct {
 	Pos     world.Pos
 	Glitch  bool
 	Warning bool
+	Stray   bool   // glitch que um cochilo atraiu
 	Hole    bool   // buraco de um paradoxo, segura a era na subida
 	Where   string // função/seção onde ele mora
 	Snippet string // uma linha de código dessa função
@@ -173,6 +174,9 @@ func (r *Run) kill(m *Monster) {
 	switch {
 	case m.Hole:
 		r.closeHole(m)
+		return
+	case m.Stray:
+		r.say("o glitch do cochilo se desfez.")
 		return
 	case m.Glitch:
 		r.say("o glitch se desfez, mas o paradoxo continua lá embaixo.")

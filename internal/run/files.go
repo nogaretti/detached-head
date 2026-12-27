@@ -261,6 +261,7 @@ func (r *Run) travelInFile(dir, target int) {
 	}
 
 	r.Era = target
+	r.brew()
 	r.ensureEra(target)
 	room, existed := r.fileIn(target, file)
 	if !existed {

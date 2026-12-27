@@ -129,9 +129,9 @@ var talks = map[string][3][]string{
 		{"conheço cada canto daqui.", "passei muito tempo nesse lugar esperando você acordar."},
 	},
 	"descanso": {
-		{"pode descansar. eu fico de olho."},
-		{"descansa. eu conto os turnos."},
-		{"descansa. eu não durmo faz muito tempo."},
+		{"café a essa hora? justo."},
+		{"esfriou, né? eu nunca lembro de avisar."},
+		{"eu seguro a caneca pra você. já virei especialista nisso."},
 	},
 	"vida": {
 		{"ei. vai com calma. eu não sei te carregar."},

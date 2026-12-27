@@ -104,6 +104,16 @@ func (g *Game) drawHUD(dst *ebiten.Image) {
 	g.print(dst, x, y, hp, hpColor)
 	x += g.adv(hp) + gap
 
+	if g.tut == nil {
+		x += g.iconBig(dst, g.art.Mug(), x, y) + g.ui*2
+		cups, c := fmt.Sprint(r.Coffee), colHUDAccent
+		if r.Coffee == 0 {
+			c = colMonster
+		}
+		g.print(dst, x, y, cups, c)
+		x += g.adv(cups) + gap
+	}
+
 	if r.Era > 0 && !r.InReflog() && !r.Returning && r.HasKey() {
 		x += g.iconBig(dst, g.art.Hash, x, y) + g.ui*2
 		g.print(dst, x, y, "hash", colOrigin)
