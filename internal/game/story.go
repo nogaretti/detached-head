@@ -2,8 +2,10 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/nogaretti/detached-head/internal/run"
+	"github.com/nogaretti/detached-head/internal/save"
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
@@ -14,7 +16,25 @@ import (
 const firstCalls = 41
 
 // quantas vezes ele já ligou; cresce a cada partida que termina no loop
-func (g *Game) calls() int { return firstCalls + g.loops }
+func (g *Game) calls() int { return firstCalls + g.past().Loops }
+
+// past é o que ficou das outras partidas nesse mesmo repo
+func (g *Game) past() save.Repo { return g.mem.Repos[g.levels[0].Era.Hash] }
+
+// se não der pra gravar, ele só esquece quando o jogo fechar
+func (g *Game) remember() { _ = g.mem.Store() }
+
+func (g *Game) finish() {
+	end := save.EndReset
+	switch {
+	case g.run.Merged && g.run.Paradox > 0:
+		end = save.EndScars
+	case g.run.Merged:
+		end = save.EndClean
+	}
+	g.mem.Finish(g.levels[0].Era.Hash, end)
+	g.remember()
+}
 
 func shortHash(h string) string {
 	if len(h) > 7 {
@@ -25,17 +45,34 @@ func shortHash(h string) string {
 
 func (g *Game) introScene() *cutscene {
 	o := origName
+	night := "e você não lembra de nada da noite passada. nada mesmo."
+	hello := []beat{{pic: picOrig, who: o, text: "ei. acordou, finalmente. você babou no teclado."}}
+	switch g.past().Last {
+	case save.EndReset:
+		night = "e você não lembra de nada da noite passada. de novo."
+		hello = []beat{
+			{pic: picOrig, who: o, text: "você de novo.", wait: 25},
+			{pic: picOrig, who: o, text: "quer dizer, oi. prazer. você babou no teclado."},
+		}
+	case save.EndScars, save.EndClean:
+		night = "você não lembra da noite passada. só de uma caneca esfriando na mão de alguém."
+		hello = []beat{
+			{pic: picOrig, who: o, text: "...oi.", wait: 30},
+			{pic: picOrig, who: o, text: "eu não devia tá aqui. alguém rodou outra operação perigosa, e o git me fez de novo."},
+			{pic: picOrig, who: o, text: "você tá me olhando como se me conhecesse. deve ser o sono."},
+		}
+	}
 	c := &cutscene{
-		beats: []beat{
+		beats: slices.Concat([]beat{
 			{pic: picBlack, card: "PRÓLOGO", sub: "plantão", mute: true},
 			{pic: picPager, text: "03:12. o pager vibra em cima da mesa.", shake: true, ring: true, mute: true},
 			{pic: picPager, text: "SEV-1 · produção fora do ar · repositório " + g.repoName + "."},
 			{pic: picTerminal, text: "o histórico tá corrompido. commits antigos vazando glitch, arquivos mudando sozinhos."},
 			{pic: picTerminal, text: "você é o plantonista. ninguém mais atende."},
-			{pic: picTerminal, text: "e você não lembra de nada da noite passada. nada mesmo."},
+			{pic: picTerminal, text: night},
 			{pic: picReflog, text: "no reflog, as últimas entradas são de ontem de madrugada."},
 			{pic: picReflog, text: "um force push. um reset pro primeiro commit. o nome do autor não dá pra ler."},
-			{pic: picOrig, who: o, text: "ei. acordou, finalmente. você babou no teclado."},
+		}, hello, []beat{
 			{pic: picOrig, who: o, text: "eu sou o ORIG_HEAD. o git me cria pra guardar onde o HEAD tava antes de uma operação perigosa.",
 				replies: []reply{
 					{label: "quem mexeu aqui ontem?", then: []beat{
@@ -52,7 +89,7 @@ func (g *Game) introScene() *cutscene {
 			{pic: picDescent, who: o, text: "pra voltar uma era você precisa do hash dela. fica nos arquivos que mudaram, às vezes trancado num cofre."},
 			{pic: picDescent, who: o, text: "e cuidado com o que você mata lá embaixo. o passado tem memória."},
 			{pic: picOrig, who: o, text: "vamos. antes que o pager toque de novo."},
-		},
+		}),
 		end: func(choice string) {
 			if choice == "treino" {
 				g.startTutorial()
@@ -61,7 +98,7 @@ func (g *Game) introScene() *cutscene {
 			}
 		},
 	}
-	if !g.trained {
+	if !g.mem.Trained {
 		c.choice = &menu{items: []menuItem{
 			{"treino", "treinar primeiro", "um repo de mentira"},
 			{"descer", "descer agora", ""},
@@ -259,6 +296,15 @@ func (g *Game) meetingBeats() []beat {
 		ask,
 	}
 
+	switch g.past().Last {
+	case save.EndReset:
+		beats = append(beats, say(boss, "da última vez você deu reset em mim e subiu sozinho. eu lembro. você não."))
+	case save.EndScars:
+		beats = append(beats, say(boss, "a gente já saiu daqui junto uma vez. você fechou buraco por buraco. e o pager tocou de novo."))
+	case save.EndClean:
+		beats = append(beats, say(boss, "a gente já saiu daqui junto uma vez, sem apagar ninguém. por isso que hoje eu liguei com esperança."))
+	}
+
 	name, era, erased := r.LastErased()
 	saved := r.Stashed()
 	switch {
@@ -406,6 +452,7 @@ func (g *Game) climbStory() {
 func (g *Game) outroScene() *cutscene {
 	o := origName
 	r := g.run
+	g.finish() // já aqui, porque dá pra fechar o jogo no meio da cena
 	beats := []beat{{pic: picFixed, text: "o HEAD encaixa no lugar. produção volta a respirar."}}
 	switch {
 	case !r.Merged:
@@ -442,9 +489,6 @@ func (g *Game) outroScene() *cutscene {
 		)
 	}
 	return &cutscene{beats: beats, end: func(string) {
-		if !r.Merged {
-			g.loops++
-		}
 		g.outroDone, g.overFrames, g.scene = true, 0, scenePlay
 	}}
 }

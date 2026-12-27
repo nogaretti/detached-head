@@ -13,6 +13,7 @@ import (
 	"github.com/nogaretti/detached-head/internal/art"
 	"github.com/nogaretti/detached-head/internal/dungeon"
 	"github.com/nogaretti/detached-head/internal/run"
+	"github.com/nogaretti/detached-head/internal/save"
 	"github.com/nogaretti/detached-head/internal/world"
 )
 
@@ -78,8 +79,8 @@ type Game struct {
 	outroDone bool
 	tut       *tutorial
 	storySeen map[string]bool
-	origIn    int // frames desde que o ORIG entrou na luta final; 0 é fora
-	loops     int // partidas que terminaram no loop desde que o jogo abriu
+	origIn    int       // frames desde que o ORIG entrou na luta final; 0 é fora
+	mem       save.Data // o que ele lembra das outras partidas
 	musicOff  bool
 
 	orig           companion
@@ -92,7 +93,6 @@ type Game struct {
 	started        bool
 	idle           int // frames sem apertar nada
 	cutBuf         *ebiten.Image
-	trained        bool // já fez o treino nessa sessão
 
 	sfx   *sounds
 	mus   *music
@@ -124,6 +124,7 @@ func New(levels []dungeon.Level, files run.Source, repoName string) (*Game, erro
 		pixel:     pixel,
 		sfx:       newSounds(),
 		art:       art.Load(),
+		mem:       save.Load(),
 	}
 	g.setScale(1280, 720)
 	// a trilha demora um pouco pra gerar; o jogo começa sem ela e ela entra quando fica pronta

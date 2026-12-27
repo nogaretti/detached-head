@@ -8,6 +8,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/nogaretti/detached-head/internal/art"
+	"github.com/nogaretti/detached-head/internal/save"
 )
 
 type scene int
@@ -87,6 +88,11 @@ func (g *Game) drawTitle(dst *ebiten.Image) {
 	y += g.drawLogo(dst, "HEAD", y, math.Floor(block*1.4)) + g.cellH*0.8
 
 	g.centered(dst, y, "um roguelike dentro do histórico do git", colHUDAccent)
+	if past := g.past(); past.Last == save.EndReset {
+		g.centered(dst, y+g.cellH-g.ui*3, fmt.Sprintf("%d chamadas perdidas", g.calls()), colMonster)
+	} else if past.Last != "" {
+		g.centered(dst, y+g.cellH-g.ui*3, "nenhuma chamada perdida", colPortal)
+	}
 	y += tagH
 
 	// cartão do repo

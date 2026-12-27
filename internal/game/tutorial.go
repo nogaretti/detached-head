@@ -90,7 +90,8 @@ func (g *Game) updateTutorial() {
 		return
 	}
 	if t.step == len(tutorialSteps)-1 {
-		g.tut, g.trained = nil, true
+		g.tut, g.mem.Trained = nil, true
+		g.remember()
 		g.play(g.introScene())
 		return
 	}

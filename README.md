@@ -28,7 +28,8 @@ mais pesado fica o que ele deixa escapar. A história maior é contada em cutsce
 cartão de capítulo), algumas delas acontecendo no próprio mapa.
 
 No fim tem um boss, com cena de entrada e fases. Quem ele é fica pra quem jogar, mas a luta termina numa
-escolha, e essa escolha mais os paradoxos que você deixou no caminho dão três finais diferentes.
+escolha, e essa escolha mais os paradoxos que você deixou no caminho dão três finais diferentes. O jogo lembra
+de como a última partida terminou, e quem tá lá dentro também.
 
 Na primeira partida dá pra fazer o **tutorial**: um repo de mentira com duas eras onde o ORIG ensina
 cada coisa na hora em que ela aparece.
@@ -161,6 +162,13 @@ go run ./cmd/mapa -arquivo main.go ~/repo   # o interior de um arquivo
 go test ./...
 ```
 
+### Onde fica a memória
+
+O jogo guarda se você já fez o treino e, pra cada repo, quantas partidas acabaram no loop e qual foi o último final.
+Os repos são identificados pelo hash do primeiro commit, e nada sai da sua máquina. No desktop é o
+`detached-head/memoria.json` da pasta de configuração do usuário (`~/.config` no Linux), e no navegador é o
+`localStorage`. Apagar isso é começar da primeira noite.
+
 ## Versão do navegador
 
 O navegador não tem como ler um repo do disco, então o `cmd/pack` empacota as eras e o conteúdo
@@ -224,6 +232,7 @@ internal/
   world/     mapa e movimento
   grid/      navegação dos menus em tabela
   run/       estado da partida: viagem no tempo, combate, paradoxos
+  save/      o que o jogo lembra entre partidas
   game/      janela, input e desenho
 ```
 
